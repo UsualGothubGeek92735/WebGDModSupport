@@ -277,7 +277,7 @@
                 <div class="gmb-community-toolbar">
                   <div>
                     <h2>Mod Menus</h2>
-                    <p>Popular mod menus and tools for Geometry Dash.</p>
+                    <p>In-game menus for Geometry Dash - they run in the game, not on this website.</p>
                   </div>
                 </div>
                 <div class="gmb-menus-grid gmb-grid"></div>
