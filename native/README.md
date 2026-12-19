@@ -10,6 +10,20 @@ What it does when the extension asks it to **Install to game**:
 
 If the helper isn't installed, the extension still works: the button just reports that the helper is missing and you can use the normal download instead.
 
+## Commands
+
+The extension sends length-prefixed JSON messages; the helper answers with JSON.
+
+| Command | Fields | What it does |
+| --- | --- | --- |
+| `ping` | - | Reports version and the default folder |
+| `install` | `fileName`, `data` (base64), `modsDir?` | Saves a `.geode` (into `modsDir` when given), never overwriting |
+| `list-mods` | `modsDir?` | Lists installed and disabled `.geode` files with sizes |
+| `toggle-mod` | `fileName`, `disable` (`"true"`/`"false"`) | Renames to `.disabled` or back |
+| `remove-mod` | `fileName` | Deletes a mod file |
+
+File names are sanitized (no path separators), so the mods manager can never touch files outside the mods folder.
+
 ## Build
 
 Requires a C++17 compiler.

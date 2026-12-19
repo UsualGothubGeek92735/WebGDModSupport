@@ -19,6 +19,7 @@
   const REPO = 'WebGDModSupport-Community';
   const TOKEN_KEY = 'webgdmods.githubToken';
   const LOGIN_KEY = 'webgdmods.githubLogin';
+  const MODS_DIR_KEY = 'webgdmods.gameModsDir';
   const NATIVE_HOST = 'com.webgdmodsupport.helper';
   const MAX_UPLOAD_BYTES = 32 * 1024 * 1024;
   const PAGE_SIZE = 30;
@@ -284,13 +285,52 @@
       if (!response.ok) throw new Error(`Could not download the mod (HTTP ${response.status}).`);
       data = arrayBufferToBase64(await response.arrayBuffer());
     }
+    const modsDir = (await storageGet(MODS_DIR_KEY)) ?? '';
     const result = await sendNative({
       command: 'install',
       fileName: fileName || 'mod.geode',
       data,
+      modsDir,
     });
     if (!result?.ok) throw new Error(result?.error || 'The native helper could not install the mod.');
     return { ok: true, path: result.path ?? '', opened: Boolean(result.opened) };
+  }
+
+  async function handleNativeListMods() {
+    const modsDir = (await storageGet(MODS_DIR_KEY)) ?? '';
+    const response = await sendNative({ command: 'list-mods', modsDir });
+    if (!response?.ok) throw new Error(response?.error || 'The native helper could not list mods.');
+    return { ok: true, dir: response.dir ?? '', mods: response.mods ?? [] };
+  }
+
+  async function handleNativeToggleMod({ fileName, disable } = {}) {
+    if (!fileName) throw new Error('No mod file specified.');
+    const modsDir = (await storageGet(MODS_DIR_KEY)) ?? '';
+    const response = await sendNative({
+      command: 'toggle-mod',
+      modsDir,
+      fileName,
+      disable: disable ? 'true' : 'false',
+    });
+    if (!response?.ok) throw new Error(response?.error || 'The native helper could not update the mod.');
+    return { ok: true };
+  }
+
+  async function handleNativeRemoveMod({ fileName } = {}) {
+    if (!fileName) throw new Error('No mod file specified.');
+    const modsDir = (await storageGet(MODS_DIR_KEY)) ?? '';
+    const response = await sendNative({ command: 'remove-mod', modsDir, fileName });
+    if (!response?.ok) throw new Error(response?.error || 'The native helper could not remove the mod.');
+    return { ok: true };
+  }
+
+  async function handleModsDirGet() {
+    return { ok: true, modsDir: (await storageGet(MODS_DIR_KEY)) ?? '' };
+  }
+
+  async function handleModsDirSet({ modsDir } = {}) {
+    await storageSet({ [MODS_DIR_KEY]: String(modsDir ?? '').trim() });
+    return { ok: true };
   }
 
   async function handleMessage(message) {
@@ -309,6 +349,16 @@
         return handleNativeStatus();
       case 'native:install':
         return handleNativeInstall(message.payload);
+      case 'native:mods:list':
+        return handleNativeListMods();
+      case 'native:mods:toggle':
+        return handleNativeToggleMod(message.payload);
+      case 'native:mods:remove':
+        return handleNativeRemoveMod(message.payload);
+      case 'settings:mods-dir:get':
+        return handleModsDirGet();
+      case 'settings:mods-dir:set':
+        return handleModsDirSet(message.payload);
       default:
         return { ok: false, error: `Unknown message: ${message?.type}` };
     }

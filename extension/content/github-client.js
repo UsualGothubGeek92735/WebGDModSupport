@@ -18,12 +18,25 @@
 
   function send(message) {
     return new Promise((resolve, reject) => {
-      runtime.sendMessage(message, (response) => {
-        const error = runtime.lastError;
-        if (error) reject(new Error(error.message));
-        else resolve(response);
-      });
+      try {
+        runtime.sendMessage(message, (response) => {
+          const error = runtime.lastError;
+          if (error) reject(friendlyError(error.message));
+          else resolve(response);
+        });
+      } catch (error) {
+        reject(friendlyError(error?.message ?? error));
+      }
     });
+  }
+
+  /** Extension reloads leave this page with a dead runtime - only a page reload fixes that. */
+  function friendlyError(error) {
+    const message = String(error?.message ?? error ?? 'Unknown error');
+    if (/context invalidated|receiving end does not exist|message port closed/i.test(message)) {
+      return new Error('The extension was updated or reloaded. Reload this page and try again.');
+    }
+    return new Error(message);
   }
 
   async function previewList(page) {

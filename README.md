@@ -12,6 +12,7 @@ Open the site, click the **Geode Mods** button (or press <kbd>Alt</kbd>+<kbd>G</
 - **Levels tab** – the classic main levels of Geometry Dash with their level IDs and difficulties
 - **Upload your own mods** – publish a `.geode` file straight from the extension with your GitHub token, and everyone using the extension can download it
 - **Apply mod** (optional) – a small C++ native helper saves a mod to disk, hands it to Geode and reloads the page; the extension works fine without it
+- **My Mods tab** – lists the mods installed locally through the extension and lets you enable, disable or remove them (needs the native helper)
 - Mod detail view: description, developers, tags, supported platforms, minimum Geode version, links, and every published version
 - One-click `.geode` downloads straight from the official CDN or GitHub release assets
 - Rendered in a shadow root, so it never clashes with the site's own styles

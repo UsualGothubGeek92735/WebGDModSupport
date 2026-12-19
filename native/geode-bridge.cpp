@@ -9,8 +9,12 @@
 // Protocol: 4-byte little-endian length + UTF-8 JSON, in both directions.
 //   -> {"command":"ping"}
 //   <- {"ok":true,"helper":"geode-bridge","version":"1.0.0","targetDir":"..."}
-//   -> {"command":"install","fileName":"mod.geode","data":"<base64>"}
+//   -> {"command":"install","fileName":"mod.geode","data":"<base64>","modsDir":"..."}
 //   <- {"ok":true,"path":"...","opened":true}
+//   -> {"command":"list-mods","modsDir":"..."}
+//   <- {"ok":true,"dir":"...","mods":[{"name":"a.geode","size":123,"disabled":false}]}
+//   -> {"command":"toggle-mod","fileName":"a.geode","disable":"true"}
+//   -> {"command":"remove-mod","fileName":"a.geode"}
 //
 // Build (Linux/macOS):
 //   g++ -std=c++17 -O2 -Wall -Wextra native/geode-bridge.cpp -o dist/geode-bridge
@@ -19,6 +23,7 @@
 // Build (Windows, MSVC):
 //   cl /std:c++17 /O2 /EHsc native\geode-bridge.cpp shell32.lib
 
+#include <algorithm>
 #include <cctype>
 #include <cstdint>
 #include <cstdio>
@@ -224,6 +229,23 @@ fs::path targetDir() {
   return fs::temp_directory_path() / "WebGDMods";
 }
 
+// The extension may point the helper at the real Geometry Dash mods folder.
+fs::path resolveModsDir(const std::map<std::string, std::string>& fields) {
+  auto it = fields.find("modsDir");
+  if (it != fields.end() && !it->second.empty()) return fs::path(it->second);
+  return targetDir();
+}
+
+template <typename Range>
+std::string join(const Range& parts, const std::string& separator) {
+  std::string out;
+  for (size_t i = 0; i < parts.size(); ++i) {
+    if (i) out += separator;
+    out += parts[i];
+  }
+  return out;
+}
+
 bool endsWithIgnoreCase(const std::string& value, const std::string& suffix) {
   if (value.size() < suffix.size()) return false;
   for (size_t i = 0; i < suffix.size(); ++i) {
@@ -248,6 +270,32 @@ std::string sanitizeFileName(const std::string& name) {
   if (out.size() > 120) out = out.substr(0, 120);
   if (out.empty()) out = "mod.geode";
   if (!endsWithIgnoreCase(out, ".geode")) out += ".geode";
+  return out;
+}
+
+// Like sanitizeFileName, but keeps a trailing `.disabled` marker so the mods
+// manager can address disabled files. Never returns path separators.
+std::string sanitizeModFileName(const std::string& name) {
+  std::string base = name;
+  size_t slash = base.find_last_of("/\\");
+  if (slash != std::string::npos) base = base.substr(slash + 1);
+
+  bool disabled = false;
+  if (endsWithIgnoreCase(base, ".disabled")) {
+    disabled = true;
+    base = base.substr(0, base.size() - 9);
+  }
+
+  std::string out;
+  for (char c : base) {
+    unsigned char u = static_cast<unsigned char>(c);
+    if (std::isalnum(u) || c == '.' || c == '_' || c == '-' || c == ' ') out += c;
+  }
+  while (!out.empty() && out.front() == '.') out.erase(out.begin());
+  if (out.size() > 120) out = out.substr(0, 120);
+  if (out.empty()) out = "mod.geode";
+  if (!endsWithIgnoreCase(out, ".geode")) out += ".geode";
+  if (disabled) out += ".disabled";
   return out;
 }
 
@@ -318,7 +366,7 @@ void handleInstall(const std::map<std::string, std::string>& fields) {
   }
 
   std::error_code error;
-  fs::path dir = targetDir();
+  fs::path dir = resolveModsDir(fields);
   fs::create_directories(dir, error);
   if (error) {
     writeError("could not create " + dir.string() + ": " + error.message());
@@ -338,9 +386,93 @@ void handleInstall(const std::map<std::string, std::string>& fields) {
     return;
   }
 
-  bool opened = openWithSystem(destination);
+  // Only hand the file to the OS when it is not already in the game's mods
+  // folder (then it is installed in place and the game picks it up on restart).
+  auto modsDirIt = fields.find("modsDir");
+  bool inPlace = modsDirIt != fields.end() && !modsDirIt->second.empty();
+  bool opened = inPlace ? false : openWithSystem(destination);
   writeMessage("{\"ok\":true,\"path\":\"" + jsonEscape(destination.string()) +
                "\",\"opened\":" + (opened ? "true" : "false") + "}");
+}
+
+void handleListMods(const std::map<std::string, std::string>& fields) {
+  fs::path dir = resolveModsDir(fields);
+  std::error_code error;
+  std::vector<std::string> entries;
+
+  if (fs::exists(dir, error)) {
+    std::vector<fs::directory_entry> files;
+    for (const auto& entry : fs::directory_iterator(dir, error)) files.push_back(entry);
+    std::sort(files.begin(), files.end(), [](const fs::directory_entry& a, const fs::directory_entry& b) {
+      return a.path().filename().string() < b.path().filename().string();
+    });
+
+    for (const auto& entry : files) {
+      std::error_code entryError;
+      if (!entry.is_regular_file(entryError)) continue;
+      std::string name = entry.path().filename().string();
+      bool disabled = false;
+      if (endsWithIgnoreCase(name, ".geode")) {
+        // enabled
+      } else if (endsWithIgnoreCase(name, ".geode.disabled")) {
+        disabled = true;
+      } else {
+        continue;
+      }
+      uintmax_t size = entry.file_size(entryError);
+      entries.push_back("{\"name\":\"" + jsonEscape(name) + "\",\"size\":" + std::to_string(size) +
+                        ",\"disabled\":" + (disabled ? "true" : "false") + "}");
+    }
+  }
+
+  writeMessage("{\"ok\":true,\"dir\":\"" + jsonEscape(dir.string()) + "\",\"mods\":[" + join(entries, ",") + "]}");
+}
+
+void handleToggleMod(const std::map<std::string, std::string>& fields) {
+  fs::path dir = resolveModsDir(fields);
+  auto nameIt = fields.find("fileName");
+  std::string fileName = sanitizeModFileName(nameIt != fields.end() ? nameIt->second : "");
+  if (endsWithIgnoreCase(fileName, ".disabled")) fileName = fileName.substr(0, fileName.size() - 9);
+
+  auto disableIt = fields.find("disable");
+  bool disable = disableIt != fields.end() && disableIt->second == "true";
+  fs::path enabled = dir / fileName;
+  fs::path disabled = enabled;
+  disabled += ".disabled";
+
+  std::error_code error;
+  if (disable) {
+    if (!fs::exists(enabled)) {
+      writeError("mod not found: " + fileName);
+      return;
+    }
+    fs::rename(enabled, disabled, error);
+  } else {
+    if (!fs::exists(disabled)) {
+      writeError("disabled mod not found: " + fileName);
+      return;
+    }
+    fs::rename(disabled, enabled, error);
+  }
+  if (error) writeError(error.message());
+  else writeMessage("{\"ok\":true}");
+}
+
+void handleRemoveMod(const std::map<std::string, std::string>& fields) {
+  fs::path dir = resolveModsDir(fields);
+  // The sanitizer strips path separators, so the result always stays in dir.
+  auto nameIt = fields.find("fileName");
+  std::string fileName = sanitizeModFileName(nameIt != fields.end() ? nameIt->second : "");
+  fs::path file = dir / fileName;
+
+  std::error_code error;
+  if (!fs::exists(file)) {
+    writeError("mod not found: " + fileName);
+    return;
+  }
+  fs::remove(file, error);
+  if (error) writeError(error.message());
+  else writeMessage("{\"ok\":true}");
 }
 
 }  // namespace
@@ -359,6 +491,12 @@ int main() {
       handlePing();
     } else if (command == "install") {
       handleInstall(fields);
+    } else if (command == "list-mods") {
+      handleListMods(fields);
+    } else if (command == "toggle-mod") {
+      handleToggleMod(fields);
+    } else if (command == "remove-mod") {
+      handleRemoveMod(fields);
     } else {
       writeError("unknown command");
     }

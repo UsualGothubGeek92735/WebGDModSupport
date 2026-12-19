@@ -27,14 +27,14 @@ globalThis.chrome = {
         callback(undefined);
         globalThis.chrome.runtime.lastError = undefined;
       } else {
-        callback({
-          ok: true,
-          helper: 'geode-bridge',
-          version: '1.0.0',
-          targetDir: '/tmp/WebGDMods',
-          path: '/tmp/WebGDMods/demo.geode',
-          opened: false,
-        });
+        const responses = {
+          ping: { ok: true, helper: 'geode-bridge', version: '1.0.0', targetDir: '/tmp/WebGDMods' },
+          install: { ok: true, path: '/tmp/WebGDMods/demo.geode', opened: false },
+          'list-mods': { ok: true, dir: '/tmp/WebGDMods', mods: [{ name: 'demo.geode', size: 2048, disabled: false }] },
+          'toggle-mod': { ok: true },
+          'remove-mod': { ok: true },
+        };
+        callback(responses[message.command] ?? { ok: false, error: 'unknown command' });
       }
     },
   },
@@ -213,5 +213,33 @@ assert.match(missingHelper.error, /native messaging host/i);
 const unavailable = await send({ type: 'native:status' });
 assert.equal(unavailable.available, false);
 nativeMode = 'ok';
+
+// The mods folder setting is stored and forwarded to the helper.
+const modsDirInitial = await send({ type: 'settings:mods-dir:get' });
+assert.equal(modsDirInitial.modsDir, '');
+await send({ type: 'settings:mods-dir:set', payload: { modsDir: '/tmp/GD/mods' } });
+const modsDirSaved = await send({ type: 'settings:mods-dir:get' });
+assert.equal(modsDirSaved.modsDir, '/tmp/GD/mods');
+
+nativeCalls.length = 0;
+await send({ type: 'native:install', payload: { fileName: 'x.geode', fileData: 'aGk=' } });
+assert.equal(nativeCalls[0].message.modsDir, '/tmp/GD/mods', 'install targets the configured folder');
+
+// Mods manager: list, disable/enable and remove.
+const modsList = await send({ type: 'native:mods:list' });
+assert.equal(modsList.ok, true);
+assert.equal(modsList.dir, '/tmp/WebGDMods');
+assert.equal(modsList.mods.length, 1);
+assert.equal(modsList.mods[0].name, 'demo.geode');
+
+const modToggle = await send({ type: 'native:mods:toggle', payload: { fileName: 'demo.geode', disable: true } });
+assert.equal(modToggle.ok, true);
+assert.equal(nativeCalls.at(-1).message.command, 'toggle-mod');
+assert.equal(nativeCalls.at(-1).message.disable, 'true');
+
+const modRemove = await send({ type: 'native:mods:remove', payload: { fileName: 'demo.geode' } });
+assert.equal(modRemove.ok, true);
+assert.equal(nativeCalls.at(-1).message.command, 'remove-mod');
+assert.equal(nativeCalls.at(-1).message.fileName, 'demo.geode');
 
 console.log('background bridge: all tests passed');

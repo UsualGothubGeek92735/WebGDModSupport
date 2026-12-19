@@ -118,7 +118,10 @@
       // Levels tab (static main level directory)
       this.levelsScrollTop = 0;
 
-      // Shared view state: 'index' | 'community' | 'menus' | 'levels' | 'detail' | 'upload'
+      // My Mods tab (local mods manager)
+      this.myModsScrollTop = 0;
+
+      // Shared view state: 'index' | 'community' | 'menus' | 'levels' | 'mymods' | 'detail' | 'upload'
       this.view = 'index';
       this.detailOrigin = 'index';
       this.detailSeq = 0;
@@ -151,6 +154,7 @@
         tabCommunity: $('[data-action="tab-community"]'),
         tabMenus: $('[data-action="tab-menus"]'),
         tabLevels: $('[data-action="tab-levels"]'),
+        tabMyMods: $('[data-action="tab-mymods"]'),
         indexView: $('.gmb-index-view'),
         grid: $('.gmb-index-grid'),
         listStatus: $('.gmb-index-status'),
@@ -163,6 +167,10 @@
         menusGrid: $('.gmb-menus-grid'),
         levelsView: $('.gmb-levels-view'),
         levelsGrid: $('.gmb-levels-grid'),
+        myModsView: $('.gmb-mymods-view'),
+        myModsStatus: $('.gmb-mymods-status'),
+        myModsList: $('.gmb-mymods-list'),
+        modsDirInput: $('.gmb-modsdir-input'),
         detailView: $('.gmb-detail-view'),
         uploadView: $('.gmb-upload-view'),
         tokenStatus: $('.gmb-token-status'),
@@ -235,6 +243,7 @@
                 <button class="gmb-tab" type="button" role="tab" aria-selected="false" data-action="tab-community">Community Uploads</button>
                 <button class="gmb-tab" type="button" role="tab" aria-selected="false" data-action="tab-menus">Mod Menus</button>
                 <button class="gmb-tab" type="button" role="tab" aria-selected="false" data-action="tab-levels">Levels</button>
+                <button class="gmb-tab" type="button" role="tab" aria-selected="false" data-action="tab-mymods">My Mods</button>
               </div>
             </div>
 
@@ -279,6 +288,23 @@
                 </div>
                 <div class="gmb-levels-grid gmb-grid"></div>
                 <p class="gmb-levels-note">Levels run in the game, not on this website - open Geometry Dash (or the browser demo on geometrydash.com) to play them.</p>
+              </div>
+
+              <div class="gmb-mymods-view" hidden>
+                <div class="gmb-community-toolbar">
+                  <div>
+                    <h2>My Mods</h2>
+                    <p>Mods installed locally through this extension.</p>
+                  </div>
+                  <button class="gmb-btn gmb-btn-ghost" type="button" data-action="refresh-mods">Refresh</button>
+                </div>
+                <div class="gmb-modsdir-row">
+                  <input class="gmb-modsdir-input" placeholder="Geometry Dash mods folder (optional)" spellcheck="false" autocomplete="off">
+                  <button class="gmb-btn gmb-btn-ghost" type="button" data-action="save-modsdir">Save folder</button>
+                </div>
+                <p class="gmb-token-hint">Empty means the helper's default folder (<code>~/Downloads/WebGDMods</code>). Point it at your Geometry Dash <code>geode/mods</code> folder to manage real installs.</p>
+                <div class="gmb-mymods-status gmb-list-status"></div>
+                <div class="gmb-mymods-list"></div>
               </div>
 
               <div class="gmb-upload-view" hidden>
@@ -344,6 +370,16 @@
             return this.showView('menus');
           case 'tab-levels':
             return this.showView('levels');
+          case 'tab-mymods':
+            return this.showMyMods();
+          case 'refresh-mods':
+            return this.loadMyMods();
+          case 'save-modsdir':
+            return this.saveModsDir();
+          case 'toggle-mod':
+            return this.toggleMod(event.target.closest('[data-action="toggle-mod"]'));
+          case 'remove-mod':
+            return this.removeMod(event.target.closest('[data-action="remove-mod"]'));
           case 'open-upload':
             return this.openUpload();
           case 'save-token':
@@ -422,6 +458,7 @@
       if (previous === 'community' && view !== 'community') this.communityScrollTop = this.elements.body.scrollTop;
       if (previous === 'menus' && view !== 'menus') this.menusScrollTop = this.elements.body.scrollTop;
       if (previous === 'levels' && view !== 'levels') this.levelsScrollTop = this.elements.body.scrollTop;
+      if (previous === 'mymods' && view !== 'mymods') this.myModsScrollTop = this.elements.body.scrollTop;
       this.view = view;
 
       const { elements } = this;
@@ -429,6 +466,7 @@
       elements.communityView.hidden = view !== 'community';
       elements.menusView.hidden = view !== 'menus';
       elements.levelsView.hidden = view !== 'levels';
+      elements.myModsView.hidden = view !== 'mymods';
       elements.detailView.hidden = view !== 'detail';
       elements.uploadView.hidden = view !== 'upload';
       elements.searchbar.hidden = view !== 'index';
@@ -438,14 +476,17 @@
         view === 'community' || view === 'upload' || (view === 'detail' && this.detailOrigin === 'community');
       const onMenus = view === 'menus' || (view === 'detail' && this.detailOrigin === 'menus');
       const onLevels = view === 'levels';
+      const onMyMods = view === 'mymods';
       elements.tabIndex.classList.toggle('is-active', onIndex);
       elements.tabCommunity.classList.toggle('is-active', onCommunity);
       elements.tabMenus.classList.toggle('is-active', onMenus);
       elements.tabLevels.classList.toggle('is-active', onLevels);
+      elements.tabMyMods.classList.toggle('is-active', onMyMods);
       elements.tabIndex.setAttribute('aria-selected', String(onIndex));
       elements.tabCommunity.setAttribute('aria-selected', String(onCommunity));
       elements.tabMenus.setAttribute('aria-selected', String(onMenus));
       elements.tabLevels.setAttribute('aria-selected', String(onLevels));
+      elements.tabMyMods.setAttribute('aria-selected', String(onMyMods));
 
       elements.body.scrollTop =
         view === 'index'
@@ -456,7 +497,9 @@
               ? this.menusScrollTop
               : view === 'levels'
                 ? this.levelsScrollTop
-                : 0;
+                : view === 'mymods'
+                  ? this.myModsScrollTop
+                  : 0;
     }
 
     showCommunity() {
@@ -885,6 +928,91 @@
         </article>`;
     }
 
+    // ---------- My Mods tab ----------
+
+    async showMyMods() {
+      this.showView('mymods');
+      try {
+        const { modsDir } = await native.getModsDir();
+        this.elements.modsDirInput.value = modsDir ?? '';
+      } catch {
+        // The list below reports helper problems.
+      }
+      await this.loadMyMods();
+    }
+
+    async loadMyMods() {
+      this.elements.myModsStatus.innerHTML = '<span class="gmb-spinner"></span>';
+      this.elements.myModsList.innerHTML = '';
+      try {
+        const { dir, mods } = await native.listMods();
+        this.elements.myModsStatus.innerHTML = mods.length
+          ? `<p class="gmb-dir-label">Managing <code>${escapeHtml(dir)}</code></p>`
+          : `<div class="gmb-empty">
+              <span class="gmb-empty-diamond" aria-hidden="true"></span>
+              <p>No mods installed yet. Use “Apply mod” on a mod to install it.</p>
+            </div>`;
+        this.elements.myModsList.innerHTML = mods.map((mod) => this.modRowMarkup(mod)).join('');
+      } catch (error) {
+        this.elements.myModsStatus.innerHTML = `
+          <div class="gmb-error">
+            <p>${escapeHtml(error.message)}</p>
+            <p class="gmb-hint">This tab needs the native helper - see native/README.md.</p>
+          </div>`;
+      }
+    }
+
+    modRowMarkup(mod) {
+      const size = `${((mod.size ?? 0) / 1024 / 1024).toFixed(2)} MB`;
+      return `
+        <div class="gmb-mod-row">
+          <div class="gmb-mod-info">
+            <strong>${escapeHtml(mod.name)}</strong>
+            <span>${size} · ${mod.disabled ? 'Disabled' : 'Enabled'}</span>
+          </div>
+          <button class="gmb-btn gmb-btn-ghost" type="button" data-action="toggle-mod"
+            data-file-name="${escapeHtml(mod.name)}" data-disable="${mod.disabled ? 'false' : 'true'}">
+            ${mod.disabled ? 'Enable' : 'Disable'}
+          </button>
+          <button class="gmb-btn gmb-btn-danger" type="button" data-action="remove-mod" data-file-name="${escapeHtml(mod.name)}">Remove</button>
+        </div>`;
+    }
+
+    async saveModsDir() {
+      try {
+        await native.setModsDir(this.elements.modsDirInput.value.trim());
+        await this.loadMyMods();
+      } catch (error) {
+        this.elements.myModsStatus.textContent = error.message;
+      }
+    }
+
+    async toggleMod(button) {
+      if (!button) return;
+      button.disabled = true;
+      try {
+        await native.toggleMod(button.dataset.fileName, button.dataset.disable === 'true');
+        await this.loadMyMods();
+      } catch (error) {
+        this.elements.myModsStatus.textContent = error.message;
+        button.disabled = false;
+      }
+    }
+
+    async removeMod(button) {
+      if (!button) return;
+      const fileName = button.dataset.fileName;
+      if (!confirm(`Remove ${fileName}?\n\nThis deletes the file from the mods folder.`)) return;
+      button.disabled = true;
+      try {
+        await native.removeMod(fileName);
+        await this.loadMyMods();
+      } catch (error) {
+        this.elements.myModsStatus.textContent = error.message;
+        button.disabled = false;
+      }
+    }
+
     // ---------- Uploading ----------
 
     async installToGame(button) {
@@ -902,7 +1030,11 @@
           fileName: button.dataset.fileName,
           downloadUrl: button.dataset.downloadUrl,
         });
-        setStatus(result.opened ? `Applied! Saved to ${result.path}. Reloading…` : `Saved to ${result.path}. Reloading…`);
+        setStatus(
+          result.opened
+            ? `Applied! Saved to ${result.path}. Reloading…`
+            : `Installed to ${result.path}. Restart Geometry Dash to load it. Reloading…`,
+        );
         setTimeout(() => location.reload(), 1400);
       } catch (error) {
         setStatus(`${error.message} Use Download instead.`, true);

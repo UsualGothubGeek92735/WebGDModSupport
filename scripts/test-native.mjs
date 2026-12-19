@@ -114,6 +114,59 @@ try {
   assert.equal(renamed.ok, true);
   assert.match(path.basename(renamed.path), /^no-extension\.geode$/);
 
+  // mods manager: install into a game folder, list, disable, enable, remove
+  const gameDir = path.join(modsDir, 'game');
+  const inPlace = await request({
+    command: 'install',
+    fileName: 'installed.geode',
+    data: bytes.toString('base64'),
+    modsDir: gameDir,
+  });
+  assert.equal(inPlace.ok, true);
+  assert.equal(inPlace.opened, false, 'mods installed in place are not handed to the OS');
+  assert.equal(path.dirname(inPlace.path), gameDir);
+
+  const listed = await request({ command: 'list-mods', modsDir: gameDir });
+  assert.equal(listed.ok, true);
+  assert.equal(listed.dir, gameDir);
+  assert.equal(listed.mods.length, 1);
+  assert.equal(listed.mods[0].name, 'installed.geode');
+  assert.equal(listed.mods[0].disabled, false);
+
+  const disabled = await request({
+    command: 'toggle-mod',
+    modsDir: gameDir,
+    fileName: 'installed.geode',
+    disable: 'true',
+  });
+  assert.equal(disabled.ok, true);
+  const listedDisabled = await request({ command: 'list-mods', modsDir: gameDir });
+  assert.equal(listedDisabled.mods[0].name, 'installed.geode.disabled');
+  assert.equal(listedDisabled.mods[0].disabled, true);
+
+  const enabled = await request({
+    command: 'toggle-mod',
+    modsDir: gameDir,
+    fileName: 'installed.geode.disabled',
+    disable: 'false',
+  });
+  assert.equal(enabled.ok, true);
+  const listedEnabled = await request({ command: 'list-mods', modsDir: gameDir });
+  assert.equal(listedEnabled.mods[0].name, 'installed.geode');
+
+  const removed = await request({ command: 'remove-mod', modsDir: gameDir, fileName: 'installed.geode' });
+  assert.equal(removed.ok, true);
+  const listedAfter = await request({ command: 'list-mods', modsDir: gameDir });
+  assert.equal(listedAfter.mods.length, 0);
+
+  // the manager never touches files outside the mods folder
+  const traversalRemove = await request({
+    command: 'remove-mod',
+    modsDir: gameDir,
+    fileName: '../../../etc/passwd',
+  });
+  assert.equal(traversalRemove.ok, false);
+
   // bad input is rejected, not crashed on
   const empty = await request({ command: 'install', fileName: 'x.geode', data: '' });
   assert.equal(empty.ok, false);

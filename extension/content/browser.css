@@ -871,6 +871,83 @@ input {
   text-align: center;
 }
 
+/* ---------- My Mods tab ---------- */
+
+.gmb-modsdir-row {
+  display: flex;
+  gap: 8px;
+  margin: 4px 0 8px;
+}
+
+.gmb-modsdir-input {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--gmb-line);
+  border-radius: 10px;
+  outline: none;
+  background: rgba(13, 6, 24, 0.8);
+  color: var(--gmb-text);
+}
+
+.gmb-modsdir-input:focus {
+  border-color: var(--gmb-accent);
+}
+
+.gmb-dir-label {
+  margin: 0 0 8px;
+  color: var(--gmb-muted);
+  font-size: 11.5px;
+  overflow-wrap: anywhere;
+}
+
+.gmb-dir-label code {
+  color: var(--gmb-accent-2);
+}
+
+.gmb-mod-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--gmb-line-soft);
+  border-radius: 12px;
+  background: rgba(21, 11, 38, 0.6);
+}
+
+.gmb-mod-info {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.gmb-mod-info strong {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.gmb-mod-info span {
+  color: var(--gmb-muted);
+  font-size: 11.5px;
+}
+
+.gmb-btn-danger {
+  border-color: #7f1d1d;
+  background: rgba(127, 29, 29, 0.35);
+  color: #fecaca;
+}
+
+.gmb-btn-danger:hover {
+  background: rgba(153, 27, 27, 0.55);
+}
+
+.gmb-hint {
+  color: var(--gmb-muted);
+  font-size: 11.5px;
+}
+
 .gmb-install-hint {
   margin: 8px 0 18px;
   color: var(--gmb-muted);
