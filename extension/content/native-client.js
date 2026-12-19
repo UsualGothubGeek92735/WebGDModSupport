@@ -48,13 +48,6 @@
       }
     },
 
-    async installToGame({ fileName, downloadUrl }) {
-      if (!canMessage) throw new Error('Installing mods requires the installed extension.');
-      const response = await send({ type: 'native:install', payload: { fileName, downloadUrl } });
-      if (!response?.ok) throw new Error(response?.error || 'Install failed.');
-      return response;
-    },
-
     async listMods() {
       if (!canMessage) throw new Error('The mods manager requires the installed extension.');
       const response = await send({ type: 'native:mods:list' });

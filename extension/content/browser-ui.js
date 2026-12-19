@@ -310,20 +310,23 @@
 
                 <div class="gmb-divider"></div>
 
-                <div class="gmb-community-toolbar">
-                  <div>
-                    <h2>Installed .geode files</h2>
-                    <p>Managed through the native helper.</p>
+                <details class="gmb-desktop-section">
+                  <summary>Desktop .geode files (optional helper)</summary>
+                  <div class="gmb-community-toolbar">
+                    <div>
+                      <h2>Installed .geode files</h2>
+                      <p>Managed through the native helper - these belong to the game, not this website.</p>
+                    </div>
+                    <button class="gmb-btn gmb-btn-ghost" type="button" data-action="refresh-mods">Refresh</button>
                   </div>
-                  <button class="gmb-btn gmb-btn-ghost" type="button" data-action="refresh-mods">Refresh</button>
-                </div>
-                <div class="gmb-modsdir-row">
-                  <input class="gmb-modsdir-input" placeholder="Geometry Dash mods folder (optional)" spellcheck="false" autocomplete="off">
-                  <button class="gmb-btn gmb-btn-ghost" type="button" data-action="save-modsdir">Save folder</button>
-                </div>
-                <p class="gmb-token-hint">Empty means the helper's default folder (<code>~/Downloads/WebGDMods</code>). Point it at your Geometry Dash <code>geode/mods</code> folder to manage real installs.</p>
-                <div class="gmb-mymods-status gmb-list-status"></div>
-                <div class="gmb-mymods-list"></div>
+                  <div class="gmb-modsdir-row">
+                    <input class="gmb-modsdir-input" placeholder="Geometry Dash mods folder (optional)" spellcheck="false" autocomplete="off">
+                    <button class="gmb-btn gmb-btn-ghost" type="button" data-action="save-modsdir">Save folder</button>
+                  </div>
+                  <p class="gmb-token-hint">Empty means the helper's default folder (<code>~/Downloads/WebGDMods</code>). Point it at your Geometry Dash <code>geode/mods</code> folder to manage real installs.</p>
+                  <div class="gmb-mymods-status gmb-list-status"></div>
+                  <div class="gmb-mymods-list"></div>
+                </details>
               </div>
 
               <div class="gmb-upload-view" hidden>
@@ -409,8 +412,6 @@
             return this.saveToken();
           case 'clear-token':
             return this.clearToken();
-          case 'install-native':
-            return this.installToGame(event.target.closest('[data-action="install-native"]'));
           default:
             break;
         }
@@ -731,17 +732,11 @@
                   <div class="gmb-platforms">${platforms}</div>
                 </div>
                 <a class="gmb-btn gmb-download" href="${escapeHtml(api.downloadUrl(mod, latest))}" target="_blank" rel="noopener noreferrer">↓ Download .geode</a>
-              </div>
-              <div class="gmb-native-row">
-                <button class="gmb-btn gmb-btn-ghost" type="button" data-action="install-native"
-                  data-file-name="${escapeHtml(mod.id)}-${escapeHtml(latest.version)}.geode"
-                  data-download-url="${escapeHtml(api.downloadUrl(mod, latest))}">⤓ Apply mod</button>
-                <span class="gmb-native-status">Optional: needs the native helper installed.</span>
               </div>`
             : ''
         }
 
-        <p class="gmb-install-hint">Install: open the downloaded <code>.geode</code> file with Geode, or use “Install from file” in the in-game Geode menu.</p>
+        <p class="gmb-install-hint">These mods run in the Geometry Dash game - this website cannot load them. To mod this website, use <strong>My Mods → Web Mods</strong>. To install the .geode file, open it with Geode or use “Install from file” in the in-game Geode menu.</p>
 
         <section class="gmb-section">
           <h3>About</h3>
@@ -860,17 +855,11 @@
                   <p>${size ? `${size} · ` : ''}Hosted as a GitHub release asset</p>
                 </div>
                 <a class="gmb-btn gmb-download" href="${escapeHtml(mod.downloadUrl)}" target="_blank" rel="noopener noreferrer">↓ Download .geode</a>
-              </div>
-              <div class="gmb-native-row">
-                <button class="gmb-btn gmb-btn-ghost" type="button" data-action="install-native"
-                  data-file-name="${escapeHtml(mod.fileName || 'mod.geode')}"
-                  data-download-url="${escapeHtml(mod.downloadUrl)}">⤓ Apply mod</button>
-                <span class="gmb-native-status">Optional: needs the native helper installed.</span>
               </div>`
             : ''
         }
 
-        <p class="gmb-install-hint">Install: open the downloaded <code>.geode</code> file with Geode, or use “Install from file” in the in-game Geode menu.</p>
+        <p class="gmb-install-hint">These mods run in the Geometry Dash game - this website cannot load them. To mod this website, use <strong>My Mods → Web Mods</strong>. To install the .geode file, open it with Geode or use “Install from file” in the in-game Geode menu.</p>
 
         <section class="gmb-section">
           <h3>About</h3>
@@ -1125,34 +1114,6 @@
     }
 
     // ---------- Uploading ----------
-
-    async installToGame(button) {
-      if (!button) return;
-      const status = button.parentElement.querySelector('.gmb-native-status');
-      const setStatus = (text, isError = false) => {
-        status.textContent = text;
-        status.classList.toggle('is-error', isError);
-      };
-
-      button.disabled = true;
-      setStatus('Installing…');
-      try {
-        const result = await native.installToGame({
-          fileName: button.dataset.fileName,
-          downloadUrl: button.dataset.downloadUrl,
-        });
-        setStatus(
-          result.opened
-            ? `Applied! Saved to ${result.path}. Reloading…`
-            : `Installed to ${result.path}. Restart Geometry Dash to load it. Reloading…`,
-        );
-        setTimeout(() => location.reload(), 1400);
-      } catch (error) {
-        setStatus(`${error.message} Use Download instead.`, true);
-      } finally {
-        button.disabled = false;
-      }
-    }
 
     async refreshTokenStatus() {
       try {

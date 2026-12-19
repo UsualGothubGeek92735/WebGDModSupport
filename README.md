@@ -11,8 +11,7 @@ Open the site, click the **Geode Mods** button (or press <kbd>Alt</kbd>+<kbd>G</
 - **Mod Menus tab** – a curated directory of GD mod menus and tools (Eclipse Menu, Prism Menu, GDH, Mega Hack) with links to their official pages
 - **Levels tab** – the classic main levels of Geometry Dash with their level IDs and difficulties
 - **Upload your own mods** – publish a `.geode` file straight from the extension with your GitHub token, and everyone using the extension can download it
-- **Apply mod** (optional) – a small C++ native helper saves a mod to disk, hands it to Geode and reloads the page; the extension works fine without it
-- **My Mods tab** – lists the mods installed locally through the extension and lets you enable, disable or remove them (needs the native helper)
+- **My Mods tab** – manages web mods applied to the website, plus an optional desktop `.geode` file manager (enable, disable, remove)
 - **Web mods** – CSS/HTML mods that change geometrydash.com itself: add a `.json`/`.css` file, enable or disable it, and the page reloads with it applied. JavaScript is deliberately not supported - see [`webmods/README.md`](webmods/README.md)
 - Mod detail view: description, developers, tags, supported platforms, minimum Geode version, links, and every published version
 - One-click `.geode` downloads straight from the official CDN or GitHub release assets
@@ -57,7 +56,7 @@ The token is stored locally in the extension (`chrome.storage.local`) and is onl
 
 ## Native helper (optional C++)
 
-Browsers can't run C++, so the "Install to game" button talks to a small native messaging helper written in C++ (`native/geode-bridge.cpp`). When installed, it saves the downloaded `.geode` to `~/Downloads/WebGDMods` and hands it to Geode through the OS file association. Without it, the button tells you it's missing and you can use the normal download.
+Browsers can't run C++, so the optional desktop `.geode` manager (My Mods → "Desktop .geode files") talks to a small native messaging helper written in C++ (`native/geode-bridge.cpp`). It lists, enables, disables and removes `.geode` files in a folder you configure, and can save new mod files to `~/Downloads/WebGDMods`. Without it, web mods still work normally - only the desktop file manager needs it.
 
 Build and register it with:
 
@@ -97,9 +96,9 @@ So every file change ships as its own release automatically.
 - `extension/content/geode-api.js` – thin client for the public Geode API at `api.geode-sdk.org`
 - `extension/content/github-client.js` – content-script client for the background bridge, with a preview fallback
 - `extension/content/native-client.js` – content-script client for the optional native helper
+- `extension/content/webmods.js` – web mod client, sanitizer and page-load applier
 - `extension/content/mod-menus-data.js` – curated mod menu directory data (edit this to add or update entries)
 - `extension/content/levels-data.js` – the main level directory shown in the Levels tab
-- `extension/content/webmods.js` – web mod client, sanitizer and page-load applier
 - `webmods/` – web mod format docs and an example mod
 - `extension/content/browser-ui.js` – the modal UI (tabs, search, list, detail, upload), rendered in a shadow root
 - `extension/content/main.js` – mounts the UI and the floating button

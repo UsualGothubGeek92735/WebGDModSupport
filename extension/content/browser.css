@@ -792,29 +792,6 @@ input {
   flex: none;
 }
 
-.gmb-native-row {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin: -4px 0 14px;
-}
-
-.gmb-native-row .gmb-btn:disabled {
-  opacity: 0.6;
-  cursor: progress;
-}
-
-.gmb-native-status {
-  color: var(--gmb-muted);
-  font-size: 11.5px;
-  overflow-wrap: anywhere;
-}
-
-.gmb-native-status.is-error {
-  color: #f0a8c0;
-}
-
 /* ---------- Levels tab ---------- */
 
 .gmb-level-card {
@@ -955,6 +932,32 @@ input {
 .gmb-divider {
   margin: 20px 0 16px;
   border-top: 1px solid var(--gmb-line-soft);
+}
+
+.gmb-desktop-section > summary {
+  padding: 6px 0;
+  color: #d9c9f5;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+}
+
+.gmb-desktop-section > summary::before {
+  content: '▸ ';
+  color: var(--gmb-accent-2);
+}
+
+.gmb-desktop-section[open] > summary::before {
+  content: '▾ ';
+}
+
+.gmb-desktop-section > summary::-webkit-details-marker {
+  display: none;
+}
+
+.gmb-desktop-section[open] > summary {
+  margin-bottom: 10px;
 }
 
 .gmb-install-hint {
