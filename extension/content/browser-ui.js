@@ -16,6 +16,7 @@
   const github = globalThis.GitHubClient;
   const native = globalThis.NativeClient;
   const menus = globalThis.ModMenus ?? [];
+  const levels = globalThis.GDLevels ?? [];
   const PAGE_SIZE = 24;
   const COMMUNITY_PAGE_SIZE = 30;
   const MAX_UPLOAD_BYTES = 32 * 1024 * 1024;
@@ -114,7 +115,10 @@
       // Mod menus tab (static curated data)
       this.menusScrollTop = 0;
 
-      // Shared view state: 'index' | 'community' | 'menus' | 'detail' | 'upload'
+      // Levels tab (static main level directory)
+      this.levelsScrollTop = 0;
+
+      // Shared view state: 'index' | 'community' | 'menus' | 'levels' | 'detail' | 'upload'
       this.view = 'index';
       this.detailOrigin = 'index';
       this.detailSeq = 0;
@@ -146,6 +150,7 @@
         tabIndex: $('[data-action="tab-index"]'),
         tabCommunity: $('[data-action="tab-community"]'),
         tabMenus: $('[data-action="tab-menus"]'),
+        tabLevels: $('[data-action="tab-levels"]'),
         indexView: $('.gmb-index-view'),
         grid: $('.gmb-index-grid'),
         listStatus: $('.gmb-index-status'),
@@ -156,6 +161,8 @@
         communityMore: $('.gmb-community-more'),
         menusView: $('.gmb-menus-view'),
         menusGrid: $('.gmb-menus-grid'),
+        levelsView: $('.gmb-levels-view'),
+        levelsGrid: $('.gmb-levels-grid'),
         detailView: $('.gmb-detail-view'),
         uploadView: $('.gmb-upload-view'),
         tokenStatus: $('.gmb-token-status'),
@@ -169,6 +176,7 @@
 
       this.bindEvents();
       this.elements.menusGrid.innerHTML = menus.map((menu) => this.menuCardMarkup(menu)).join('');
+      this.elements.levelsGrid.innerHTML = levels.map((level) => this.levelCardMarkup(level)).join('');
       this.loadMods({ reset: true });
     }
 
@@ -226,6 +234,7 @@
                 <button class="gmb-tab is-active" type="button" role="tab" aria-selected="true" data-action="tab-index">Geode Index</button>
                 <button class="gmb-tab" type="button" role="tab" aria-selected="false" data-action="tab-community">Community Uploads</button>
                 <button class="gmb-tab" type="button" role="tab" aria-selected="false" data-action="tab-menus">Mod Menus</button>
+                <button class="gmb-tab" type="button" role="tab" aria-selected="false" data-action="tab-levels">Levels</button>
               </div>
             </div>
 
@@ -259,6 +268,17 @@
                   </div>
                 </div>
                 <div class="gmb-menus-grid gmb-grid"></div>
+              </div>
+
+              <div class="gmb-levels-view" hidden>
+                <div class="gmb-community-toolbar">
+                  <div>
+                    <h2>Levels</h2>
+                    <p>The classic main levels of Geometry Dash, all made by RobTop Games.</p>
+                  </div>
+                </div>
+                <div class="gmb-levels-grid gmb-grid"></div>
+                <p class="gmb-levels-note">Levels run in the game, not on this website - open Geometry Dash (or the browser demo on geometrydash.com) to play them.</p>
               </div>
 
               <div class="gmb-upload-view" hidden>
@@ -322,6 +342,8 @@
             return this.showCommunity();
           case 'tab-menus':
             return this.showView('menus');
+          case 'tab-levels':
+            return this.showView('levels');
           case 'open-upload':
             return this.openUpload();
           case 'save-token':
@@ -399,12 +421,14 @@
       if (previous === 'index' && view !== 'index') this.listScrollTop = this.elements.body.scrollTop;
       if (previous === 'community' && view !== 'community') this.communityScrollTop = this.elements.body.scrollTop;
       if (previous === 'menus' && view !== 'menus') this.menusScrollTop = this.elements.body.scrollTop;
+      if (previous === 'levels' && view !== 'levels') this.levelsScrollTop = this.elements.body.scrollTop;
       this.view = view;
 
       const { elements } = this;
       elements.indexView.hidden = view !== 'index';
       elements.communityView.hidden = view !== 'community';
       elements.menusView.hidden = view !== 'menus';
+      elements.levelsView.hidden = view !== 'levels';
       elements.detailView.hidden = view !== 'detail';
       elements.uploadView.hidden = view !== 'upload';
       elements.searchbar.hidden = view !== 'index';
@@ -413,12 +437,15 @@
       const onCommunity =
         view === 'community' || view === 'upload' || (view === 'detail' && this.detailOrigin === 'community');
       const onMenus = view === 'menus' || (view === 'detail' && this.detailOrigin === 'menus');
+      const onLevels = view === 'levels';
       elements.tabIndex.classList.toggle('is-active', onIndex);
       elements.tabCommunity.classList.toggle('is-active', onCommunity);
       elements.tabMenus.classList.toggle('is-active', onMenus);
+      elements.tabLevels.classList.toggle('is-active', onLevels);
       elements.tabIndex.setAttribute('aria-selected', String(onIndex));
       elements.tabCommunity.setAttribute('aria-selected', String(onCommunity));
       elements.tabMenus.setAttribute('aria-selected', String(onMenus));
+      elements.tabLevels.setAttribute('aria-selected', String(onLevels));
 
       elements.body.scrollTop =
         view === 'index'
@@ -427,7 +454,9 @@
             ? this.communityScrollTop
             : view === 'menus'
               ? this.menusScrollTop
-              : 0;
+              : view === 'levels'
+                ? this.levelsScrollTop
+                : 0;
     }
 
     showCommunity() {
@@ -635,7 +664,7 @@
               <div class="gmb-native-row">
                 <button class="gmb-btn gmb-btn-ghost" type="button" data-action="install-native"
                   data-file-name="${escapeHtml(mod.id)}-${escapeHtml(latest.version)}.geode"
-                  data-download-url="${escapeHtml(api.downloadUrl(mod, latest))}">⤓ Install to game</button>
+                  data-download-url="${escapeHtml(api.downloadUrl(mod, latest))}">⤓ Apply mod</button>
                 <span class="gmb-native-status">Optional: needs the native helper installed.</span>
               </div>`
             : ''
@@ -764,7 +793,7 @@
               <div class="gmb-native-row">
                 <button class="gmb-btn gmb-btn-ghost" type="button" data-action="install-native"
                   data-file-name="${escapeHtml(mod.fileName || 'mod.geode')}"
-                  data-download-url="${escapeHtml(mod.downloadUrl)}">⤓ Install to game</button>
+                  data-download-url="${escapeHtml(mod.downloadUrl)}">⤓ Apply mod</button>
                 <span class="gmb-native-status">Optional: needs the native helper installed.</span>
               </div>`
             : ''
@@ -840,6 +869,22 @@
         ${links ? `<section class="gmb-section"><h3>Links</h3><div class="gmb-links">${links}</div></section>` : ''}`;
     }
 
+    levelCardMarkup(level) {
+      const difficulty = String(level.difficulty || '').toLowerCase();
+      return `
+        <article class="gmb-card gmb-level-card">
+          <div class="gmb-level-face gmb-diff-${escapeHtml(difficulty)}" aria-hidden="true">${escapeHtml(String(level.id))}</div>
+          <div class="gmb-card-main">
+            <h3>${escapeHtml(level.name)}</h3>
+            <p class="gmb-card-dev">Main level · RobTop Games</p>
+            <div class="gmb-card-meta">
+              <span class="gmb-tag">${escapeHtml(level.difficulty)}</span>
+              <span>ID ${escapeHtml(String(level.id))}</span>
+            </div>
+          </div>
+        </article>`;
+    }
+
     // ---------- Uploading ----------
 
     async installToGame(button) {
@@ -857,11 +902,8 @@
           fileName: button.dataset.fileName,
           downloadUrl: button.dataset.downloadUrl,
         });
-        setStatus(
-          result.opened
-            ? `Saved to ${result.path} and handed it to Geode.`
-            : `Saved to ${result.path} - open it to install.`,
-        );
+        setStatus(result.opened ? `Applied! Saved to ${result.path}. Reloading…` : `Saved to ${result.path}. Reloading…`);
+        setTimeout(() => location.reload(), 1400);
       } catch (error) {
         setStatus(`${error.message} Use Download instead.`, true);
       } finally {

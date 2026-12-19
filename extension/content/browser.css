@@ -815,6 +815,62 @@ input {
   color: #f0a8c0;
 }
 
+/* ---------- Levels tab ---------- */
+
+.gmb-level-card {
+  cursor: default;
+}
+
+.gmb-level-card:hover {
+  border-color: var(--gmb-line-soft);
+  transform: none;
+  box-shadow: none;
+}
+
+.gmb-level-face {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border: 1px solid var(--gmb-line);
+  border-radius: 12px;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.gmb-diff-easy {
+  background: linear-gradient(135deg, #14532d, #166534);
+}
+
+.gmb-diff-normal {
+  background: linear-gradient(135deg, #365314, #4d7c0f);
+}
+
+.gmb-diff-hard {
+  background: linear-gradient(135deg, #7c2d12, #9a3412);
+}
+
+.gmb-diff-harder {
+  background: linear-gradient(135deg, #7f1d1d, #991b1b);
+}
+
+.gmb-diff-insane {
+  background: linear-gradient(135deg, #581c87, #7e22ce);
+}
+
+.gmb-diff-demon {
+  background: linear-gradient(135deg, #450a0a, #7f1d1d);
+}
+
+.gmb-levels-note {
+  margin: 14px 0 0;
+  color: var(--gmb-muted);
+  font-size: 11.5px;
+  text-align: center;
+}
+
 .gmb-install-hint {
   margin: 8px 0 18px;
   color: var(--gmb-muted);

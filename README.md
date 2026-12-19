@@ -9,8 +9,9 @@ Open the site, click the **Geode Mods** button (or press <kbd>Alt</kbd>+<kbd>G</
 - **Geode Index tab** – search and browse every mod published on the Geode index (the index is entirely community-made mods)
 - **Community Uploads tab** – mods uploaded by players through this extension, hosted in the [community repo](https://github.com/UsualGothubGeek92735/WebGDModSupport-Community)
 - **Mod Menus tab** – a curated directory of GD mod menus and tools (Eclipse Menu, Prism Menu, GDH, Mega Hack) with links to their official pages
+- **Levels tab** – the classic main levels of Geometry Dash with their level IDs and difficulties
 - **Upload your own mods** – publish a `.geode` file straight from the extension with your GitHub token, and everyone using the extension can download it
-- **Install to game** (optional) – a small C++ native helper saves a mod to disk and hands it to Geode; the extension works fine without it
+- **Apply mod** (optional) – a small C++ native helper saves a mod to disk, hands it to Geode and reloads the page; the extension works fine without it
 - Mod detail view: description, developers, tags, supported platforms, minimum Geode version, links, and every published version
 - One-click `.geode` downloads straight from the official CDN or GitHub release assets
 - Rendered in a shadow root, so it never clashes with the site's own styles
@@ -95,6 +96,7 @@ So every file change ships as its own release automatically.
 - `extension/content/github-client.js` – content-script client for the background bridge, with a preview fallback
 - `extension/content/native-client.js` – content-script client for the optional native helper
 - `extension/content/mod-menus-data.js` – curated mod menu directory data (edit this to add or update entries)
+- `extension/content/levels-data.js` – the main level directory shown in the Levels tab
 - `extension/content/browser-ui.js` – the modal UI (tabs, search, list, detail, upload), rendered in a shadow root
 - `extension/content/main.js` – mounts the UI and the floating button
 - `extension/content/browser.css` – all styles, scoped to the shadow root

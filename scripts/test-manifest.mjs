@@ -56,6 +56,7 @@ for (const [before, after] of [
   ['content/github-client.js', 'content/browser-ui.js'],
   ['content/native-client.js', 'content/browser-ui.js'],
   ['content/mod-menus-data.js', 'content/browser-ui.js'],
+  ['content/levels-data.js', 'content/browser-ui.js'],
   ['content/browser-ui.js', 'content/main.js'],
 ]) {
   assert.ok(scripts.indexOf(before) !== -1 && scripts.indexOf(before) < scripts.indexOf(after), `${before} loads before ${after}`);
