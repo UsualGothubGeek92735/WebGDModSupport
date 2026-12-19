@@ -40,7 +40,7 @@ Grab the latest zip from the [Releases](../../releases) page.
 
 Once installed, visit geometrydash.com and look for the **Geode Mods** button in the bottom-right corner.
 
-> **Chrome Web Store:** not published yet. Everything needed for the submission (listing copy, screenshots, promo tile, privacy policy, permission justifications, step-by-step) is ready in [`store/`](store/README.md) - publishing itself requires the owner's Google account and the US$5 developer registration.
+> **Chrome Web Store / Edge Add-ons:** not published yet. Everything needed for the submissions (listing copy, screenshots, promo tile, privacy policy, permission justifications, step-by-step guides) is ready in [`store/`](store/README.md) - publishing itself requires the owner's Google/Microsoft account and, for Chrome, the US$5 developer registration.
 
 ## Uploading your own mods
 

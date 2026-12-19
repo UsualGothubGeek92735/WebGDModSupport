@@ -4,7 +4,8 @@ Everything prepared for publishing the extension to the Chrome Web Store.
 
 | File | Purpose |
 | --- | --- |
-| [`SUBMISSION.md`](SUBMISSION.md) | Step-by-step submission guide |
+| [`SUBMISSION.md`](SUBMISSION.md) | Step-by-step Chrome Web Store submission guide |
+| [`EDGE.md`](EDGE.md) | Step-by-step Microsoft Edge Add-ons submission guide |
 | [`LISTING.md`](LISTING.md) | Name, short/long descriptions, category, asset list |
 | [`PERMISSIONS.md`](PERMISSIONS.md) | Permission justifications and privacy-practices answers |
 | [`PRIVACY.md`](PRIVACY.md) | Privacy policy (host it at a public URL for the store form) |

@@ -32,12 +32,15 @@ The host manifest must be named `com.webgdmodsupport.helper.json`, point `path` 
 
 ### Chrome / Edge / Brave / Chromium
 
-1. Load the extension and copy its ID from `chrome://extensions`
+1. Load the extension and copy its ID from `chrome://extensions` (or `edge://extensions`)
 2. Edit `native/com.webgdmodsupport.helper.chrome.json`: replace `YOUR_EXTENSION_ID` and the `path`
 3. Copy it to the right folder:
    - Linux: `~/.config/google-chrome/NativeMessagingHosts/` (or `~/.config/chromium/`, `~/.config/microsoft-edge/`, `~/.config/BraveSoftware/Brave-Browser/`)
-   - macOS: `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/`
-   - Windows: any location, then add a registry value `HKCU\Software\Google\Chrome\NativeMessagingHosts\com.webgdmodsupport.helper` with the full path to the JSON as its data
+   - macOS: `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/` (or `~/Library/Application Support/Microsoft Edge/NativeMessagingHosts/` for Edge)
+   - Windows: any location, then add a registry value with the full path to the JSON as its data:
+     - Chrome: `HKCU\Software\Google\Chrome\NativeMessagingHosts\com.webgdmodsupport.helper`
+     - Edge: `HKCU\Software\Microsoft\Edge\NativeMessagingHosts\com.webgdmodsupport.helper`
+     - Brave: `HKCU\Software\BraveSoftware\Brave-Browser\NativeMessagingHosts\com.webgdmodsupport.helper`
 
 ### Firefox
 
