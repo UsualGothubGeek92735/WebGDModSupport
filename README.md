@@ -8,6 +8,7 @@ Open the site, click the **Geode Mods** button (or press <kbd>Alt</kbd>+<kbd>G</
 
 - **Geode Index tab** – search and browse every mod published on the Geode index (the index is entirely community-made mods)
 - **Community Uploads tab** – mods uploaded by players through this extension, hosted in the [community repo](https://github.com/UsualGothubGeek92735/WebGDModSupport-Community)
+- **Mod Menus tab** – a curated directory of GD mod menus and tools (Eclipse Menu, Prism Menu, GDH, Mega Hack) with links to their official pages
 - **Upload your own mods** – publish a `.geode` file straight from the extension with your GitHub token, and everyone using the extension can download it
 - Mod detail view: description, developers, tags, supported platforms, minimum Geode version, links, and every published version
 - One-click `.geode` downloads straight from the official CDN or GitHub release assets
@@ -69,6 +70,7 @@ So every file change ships as its own release automatically.
 
 - `extension/content/geode-api.js` – thin client for the public Geode API at `api.geode-sdk.org`
 - `extension/content/github-client.js` – content-script client for the background bridge, with a preview fallback
+- `extension/content/mod-menus-data.js` – curated mod menu directory data (edit this to add or update entries)
 - `extension/content/browser-ui.js` – the modal UI (tabs, search, list, detail, upload), rendered in a shadow root
 - `extension/content/main.js` – mounts the UI and the floating button
 - `extension/content/browser.css` – all styles, scoped to the shadow root

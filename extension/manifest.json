@@ -25,6 +25,7 @@
       "js": [
         "content/geode-api.js",
         "content/github-client.js",
+        "content/mod-menus-data.js",
         "content/browser-ui.js",
         "content/main.js"
       ],

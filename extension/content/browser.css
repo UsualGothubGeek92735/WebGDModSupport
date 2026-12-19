@@ -193,10 +193,17 @@ input {
 .gmb-tabs {
   display: flex;
   gap: 6px;
+  overflow-x: auto;
   border-bottom: 1px solid var(--gmb-line-soft);
+  scrollbar-width: none;
+}
+
+.gmb-tabs::-webkit-scrollbar {
+  display: none;
 }
 
 .gmb-tab {
+  flex: none;
   padding: 8px 14px;
   border: none;
   border-bottom: 2px solid transparent;
@@ -204,6 +211,7 @@ input {
   color: var(--gmb-muted);
   font-size: 13px;
   font-weight: 700;
+  white-space: nowrap;
   cursor: pointer;
   transition: color 0.15s ease, border-color 0.15s ease;
 }

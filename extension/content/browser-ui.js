@@ -14,6 +14,7 @@
 
   const api = globalThis.GeodeAPI;
   const github = globalThis.GitHubClient;
+  const menus = globalThis.ModMenus ?? [];
   const PAGE_SIZE = 24;
   const COMMUNITY_PAGE_SIZE = 30;
   const MAX_UPLOAD_BYTES = 32 * 1024 * 1024;
@@ -109,7 +110,10 @@
       this.communityLoaded = false;
       this.communityScrollTop = 0;
 
-      // Shared view state: 'index' | 'community' | 'detail' | 'upload'
+      // Mod menus tab (static curated data)
+      this.menusScrollTop = 0;
+
+      // Shared view state: 'index' | 'community' | 'menus' | 'detail' | 'upload'
       this.view = 'index';
       this.detailOrigin = 'index';
       this.detailSeq = 0;
@@ -140,6 +144,7 @@
         total: $('.gmb-total'),
         tabIndex: $('[data-action="tab-index"]'),
         tabCommunity: $('[data-action="tab-community"]'),
+        tabMenus: $('[data-action="tab-menus"]'),
         indexView: $('.gmb-index-view'),
         grid: $('.gmb-index-grid'),
         listStatus: $('.gmb-index-status'),
@@ -148,6 +153,8 @@
         communityGrid: $('.gmb-community-grid'),
         communityStatus: $('.gmb-community-status'),
         communityMore: $('.gmb-community-more'),
+        menusView: $('.gmb-menus-view'),
+        menusGrid: $('.gmb-menus-grid'),
         detailView: $('.gmb-detail-view'),
         uploadView: $('.gmb-upload-view'),
         tokenStatus: $('.gmb-token-status'),
@@ -160,6 +167,7 @@
       };
 
       this.bindEvents();
+      this.elements.menusGrid.innerHTML = menus.map((menu) => this.menuCardMarkup(menu)).join('');
       this.loadMods({ reset: true });
     }
 
@@ -216,6 +224,7 @@
               <div class="gmb-tabs" role="tablist" aria-label="Mod source">
                 <button class="gmb-tab is-active" type="button" role="tab" aria-selected="true" data-action="tab-index">Geode Index</button>
                 <button class="gmb-tab" type="button" role="tab" aria-selected="false" data-action="tab-community">Community Uploads</button>
+                <button class="gmb-tab" type="button" role="tab" aria-selected="false" data-action="tab-menus">Mod Menus</button>
               </div>
             </div>
 
@@ -240,6 +249,16 @@
               </div>
 
               <div class="gmb-detail-view" hidden></div>
+
+              <div class="gmb-menus-view" hidden>
+                <div class="gmb-community-toolbar">
+                  <div>
+                    <h2>Mod Menus</h2>
+                    <p>Popular mod menus and tools for Geometry Dash.</p>
+                  </div>
+                </div>
+                <div class="gmb-menus-grid gmb-grid"></div>
+              </div>
 
               <div class="gmb-upload-view" hidden>
                 <button class="gmb-back" type="button" data-action="back">← Back</button>
@@ -300,6 +319,8 @@
             return this.showView('index');
           case 'tab-community':
             return this.showCommunity();
+          case 'tab-menus':
+            return this.showView('menus');
           case 'open-upload':
             return this.openUpload();
           case 'save-token':
@@ -313,6 +334,8 @@
         if (indexCard) return this.openDetail(indexCard.dataset.modId);
         const communityCard = event.target.closest('[data-community-id]');
         if (communityCard) return this.openCommunityDetail(communityCard.dataset.communityId);
+        const menuCard = event.target.closest('[data-menu-id]');
+        if (menuCard) return this.openMenuDetail(menuCard.dataset.menuId);
         return undefined;
       });
 
@@ -328,11 +351,12 @@
 
       this.shadow.addEventListener('keydown', (event) => {
         if (event.key !== 'Enter' && event.key !== ' ') return;
-        const card = event.target.closest('[data-mod-id], [data-community-id]');
+        const card = event.target.closest('[data-mod-id], [data-community-id], [data-menu-id]');
         if (!card) return;
         event.preventDefault();
         if (card.dataset.modId) this.openDetail(card.dataset.modId);
-        else this.openCommunityDetail(card.dataset.communityId);
+        else if (card.dataset.communityId) this.openCommunityDetail(card.dataset.communityId);
+        else this.openMenuDetail(card.dataset.menuId);
       });
 
       this.elements.search.addEventListener('input', () => {
@@ -371,11 +395,13 @@
       const previous = this.view;
       if (previous === 'index' && view !== 'index') this.listScrollTop = this.elements.body.scrollTop;
       if (previous === 'community' && view !== 'community') this.communityScrollTop = this.elements.body.scrollTop;
+      if (previous === 'menus' && view !== 'menus') this.menusScrollTop = this.elements.body.scrollTop;
       this.view = view;
 
       const { elements } = this;
       elements.indexView.hidden = view !== 'index';
       elements.communityView.hidden = view !== 'community';
+      elements.menusView.hidden = view !== 'menus';
       elements.detailView.hidden = view !== 'detail';
       elements.uploadView.hidden = view !== 'upload';
       elements.searchbar.hidden = view !== 'index';
@@ -383,13 +409,22 @@
       const onIndex = view === 'index' || (view === 'detail' && this.detailOrigin === 'index');
       const onCommunity =
         view === 'community' || view === 'upload' || (view === 'detail' && this.detailOrigin === 'community');
+      const onMenus = view === 'menus' || (view === 'detail' && this.detailOrigin === 'menus');
       elements.tabIndex.classList.toggle('is-active', onIndex);
       elements.tabCommunity.classList.toggle('is-active', onCommunity);
+      elements.tabMenus.classList.toggle('is-active', onMenus);
       elements.tabIndex.setAttribute('aria-selected', String(onIndex));
       elements.tabCommunity.setAttribute('aria-selected', String(onCommunity));
+      elements.tabMenus.setAttribute('aria-selected', String(onMenus));
 
       elements.body.scrollTop =
-        view === 'index' ? this.listScrollTop : view === 'community' ? this.communityScrollTop : 0;
+        view === 'index'
+          ? this.listScrollTop
+          : view === 'community'
+            ? this.communityScrollTop
+            : view === 'menus'
+              ? this.menusScrollTop
+              : 0;
     }
 
     showCommunity() {
@@ -734,6 +769,60 @@
               </div></section>`
             : ''
         }`;
+    }
+
+    // ---------- Mod menus tab ----------
+
+    menuCardMarkup(menu) {
+      const initial = escapeHtml((menu.name || '?')[0].toUpperCase());
+      return `
+        <article class="gmb-card" data-menu-id="${escapeHtml(menu.id)}" tabindex="0" role="button">
+          <div class="gmb-logo gmb-logo-sm is-fallback"><span class="gmb-logo-fallback" aria-hidden="true">${initial}</span></div>
+          <div class="gmb-card-main">
+            <h3>${escapeHtml(menu.name)}</h3>
+            <p class="gmb-card-dev">by ${escapeHtml(menu.team)}</p>
+            <p class="gmb-card-desc">${escapeHtml(menu.tagline)}</p>
+            <div class="gmb-card-meta">${tagChips(menu.tags)}</div>
+          </div>
+        </article>`;
+    }
+
+    openMenuDetail(id) {
+      const menu = menus.find((candidate) => candidate.id === id);
+      if (!menu) return;
+      this.detailOrigin = 'menus';
+      this.showView('detail');
+      this.elements.detailView.innerHTML = this.menuDetailMarkup(menu);
+      this.elements.detailView.querySelector('.gmb-back')?.focus();
+    }
+
+    menuDetailMarkup(menu) {
+      const initial = escapeHtml((menu.name || '?')[0].toUpperCase());
+      const links = (menu.links ?? [])
+        .map(
+          (link) =>
+            `<a class="gmb-btn gmb-btn-ghost" href="${escapeHtml(link.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(link.label)}</a>`,
+        )
+        .join('');
+      return `
+        <button class="gmb-back" type="button" data-action="back">← Back to mod menus</button>
+        <div class="gmb-detail-head">
+          <div class="gmb-logo gmb-logo-lg is-fallback"><span class="gmb-logo-fallback" aria-hidden="true">${initial}</span></div>
+          <div class="gmb-detail-title">
+            <h2>${escapeHtml(menu.name)}</h2>
+            <p class="gmb-detail-id">by ${escapeHtml(menu.team)}</p>
+            <div class="gmb-tags">${(menu.tags ?? [])
+              .map((tag) => `<span class="gmb-tag">${escapeHtml(tag)}</span>`)
+              .join('')}</div>
+          </div>
+        </div>
+
+        <section class="gmb-section">
+          <h3>About</h3>
+          <div class="gmb-about">${renderAbout(menu.description)}</div>
+        </section>
+
+        ${links ? `<section class="gmb-section"><h3>Links</h3><div class="gmb-links">${links}</div></section>` : ''}`;
     }
 
     // ---------- Uploading ----------
