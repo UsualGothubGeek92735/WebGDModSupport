@@ -242,4 +242,34 @@ assert.equal(modRemove.ok, true);
 assert.equal(nativeCalls.at(-1).message.command, 'remove-mod');
 assert.equal(nativeCalls.at(-1).message.fileName, 'demo.geode');
 
+// Web mods: install, validate, dedupe by id, toggle and remove.
+const webModsInitial = await send({ type: 'webmods:list' });
+assert.equal(webModsInitial.ok, true);
+assert.equal(webModsInitial.mods.length, 0);
+
+const installedWebMod = await send({
+  type: 'webmods:install',
+  payload: { mod: { name: 'Demo', css: 'body { color: pink; }' } },
+});
+assert.equal(installedWebMod.ok, true);
+assert.ok(installedWebMod.mod.id, 'web mod gets an id');
+assert.equal(installedWebMod.mod.enabled, true);
+
+const rejectedWebMod = await send({ type: 'webmods:install', payload: { mod: { name: 'Empty' } } });
+assert.equal(rejectedWebMod.ok, false, 'a web mod without css/html is rejected');
+
+await send({
+  type: 'webmods:install',
+  payload: { mod: { id: installedWebMod.mod.id, name: 'Demo v2', css: 'body { color: red; }' } },
+});
+const webModsList = await send({ type: 'webmods:list' });
+assert.equal(webModsList.mods.length, 1, 'same id replaces instead of duplicating');
+assert.equal(webModsList.mods[0].name, 'Demo v2');
+
+await send({ type: 'webmods:toggle', payload: { id: installedWebMod.mod.id, enabled: false } });
+assert.equal((await send({ type: 'webmods:list' })).mods[0].enabled, false);
+
+await send({ type: 'webmods:remove', payload: { id: installedWebMod.mod.id } });
+assert.equal((await send({ type: 'webmods:list' })).mods.length, 0);
+
 console.log('background bridge: all tests passed');

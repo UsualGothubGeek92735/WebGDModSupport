@@ -13,6 +13,7 @@ Open the site, click the **Geode Mods** button (or press <kbd>Alt</kbd>+<kbd>G</
 - **Upload your own mods** – publish a `.geode` file straight from the extension with your GitHub token, and everyone using the extension can download it
 - **Apply mod** (optional) – a small C++ native helper saves a mod to disk, hands it to Geode and reloads the page; the extension works fine without it
 - **My Mods tab** – lists the mods installed locally through the extension and lets you enable, disable or remove them (needs the native helper)
+- **Web mods** – CSS/HTML mods that change geometrydash.com itself: add a `.json`/`.css` file, enable or disable it, and the page reloads with it applied. JavaScript is deliberately not supported - see [`webmods/README.md`](webmods/README.md)
 - Mod detail view: description, developers, tags, supported platforms, minimum Geode version, links, and every published version
 - One-click `.geode` downloads straight from the official CDN or GitHub release assets
 - Rendered in a shadow root, so it never clashes with the site's own styles
@@ -98,6 +99,8 @@ So every file change ships as its own release automatically.
 - `extension/content/native-client.js` – content-script client for the optional native helper
 - `extension/content/mod-menus-data.js` – curated mod menu directory data (edit this to add or update entries)
 - `extension/content/levels-data.js` – the main level directory shown in the Levels tab
+- `extension/content/webmods.js` – web mod client, sanitizer and page-load applier
+- `webmods/` – web mod format docs and an example mod
 - `extension/content/browser-ui.js` – the modal UI (tabs, search, list, detail, upload), rendered in a shadow root
 - `extension/content/main.js` – mounts the UI and the floating button
 - `extension/content/browser.css` – all styles, scoped to the shadow root

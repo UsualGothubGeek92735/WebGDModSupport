@@ -1,0 +1,16 @@
+{
+  "id": "more-levels",
+  "name": "More Levels",
+  "version": "1.0.0",
+  "author": "WebGDModSupport",
+  "description": "Adds a levels panel to geometrydash.com with the classic main levels.",
+  "enabled": true,
+  "css": "#webmod-more-levels { position: fixed; left: 18px; bottom: 18px; z-index: 2147483000; width: 230px; max-height: 300px; overflow: auto; padding: 12px 14px; border: 1px solid #3b2a5a; border-radius: 14px; background: rgba(13, 6, 24, 0.92); color: #f2ecff; font: 12px/1.5 system-ui, sans-serif; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5); } #webmod-more-levels h3 { margin: 0 0 8px; font-size: 13px; color: #c084fc; } #webmod-more-levels ul { margin: 0; padding: 0; list-style: none; } #webmod-more-levels li { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; border-bottom: 1px solid rgba(59, 42, 90, 0.5); } #webmod-more-levels li:last-child { border-bottom: none; } #webmod-more-levels span { color: #a894c9; }",
+  "html": [
+    {
+      "selector": "body",
+      "position": "beforeend",
+      "content": "<div id='webmod-more-levels'><h3>More Levels</h3><ul><li>Stereo Madness <span>#1</span></li><li>Back on Track <span>#2</span></li><li>Polargeist <span>#3</span></li><li>Dry Out <span>#4</span></li><li>Base After Base <span>#5</span></li><li>Can't Let Go <span>#6</span></li><li>Jumper <span>#7</span></li><li>Time Machine <span>#8</span></li><li>Cycles <span>#9</span></li><li>xStep <span>#10</span></li><li>Clutterfunk <span>#11</span></li><li>Theory of Everything <span>#12</span></li><li>Electroman Adventures <span>#13</span></li><li>Clubstep <span>#14</span></li><li>Electrodynamix <span>#15</span></li><li>Hexagon Force <span>#16</span></li><li>Blast Processing <span>#17</span></li><li>Theory of Everything 2 <span>#18</span></li><li>Geometrical Dominator <span>#19</span></li><li>Deadlocked <span>#20</span></li><li>Fingerdash <span>#21</span></li></ul></div>"
+    }
+  ]
+}

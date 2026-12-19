@@ -15,6 +15,7 @@
   const api = globalThis.GeodeAPI;
   const github = globalThis.GitHubClient;
   const native = globalThis.NativeClient;
+  const webMods = globalThis.WebModsClient;
   const menus = globalThis.ModMenus ?? [];
   const levels = globalThis.GDLevels ?? [];
   const PAGE_SIZE = 24;
@@ -171,6 +172,9 @@
         myModsStatus: $('.gmb-mymods-status'),
         myModsList: $('.gmb-mymods-list'),
         modsDirInput: $('.gmb-modsdir-input'),
+        webModsStatus: $('.gmb-webmods-status'),
+        webModsList: $('.gmb-webmods-list'),
+        webModsFile: $('.gmb-webmod-file'),
         detailView: $('.gmb-detail-view'),
         uploadView: $('.gmb-upload-view'),
         tokenStatus: $('.gmb-token-status'),
@@ -293,8 +297,23 @@
               <div class="gmb-mymods-view" hidden>
                 <div class="gmb-community-toolbar">
                   <div>
-                    <h2>My Mods</h2>
-                    <p>Mods installed locally through this extension.</p>
+                    <h2>Web Mods</h2>
+                    <p>Mods that change geometrydash.com itself (CSS + HTML).</p>
+                  </div>
+                  <label class="gmb-btn gmb-add-webmod">
+                    ⬆ Add web mod
+                    <input class="gmb-webmod-file" type="file" accept=".json,.css" multiple hidden>
+                  </label>
+                </div>
+                <div class="gmb-webmods-status gmb-list-status"></div>
+                <div class="gmb-webmods-list"></div>
+
+                <div class="gmb-divider"></div>
+
+                <div class="gmb-community-toolbar">
+                  <div>
+                    <h2>Installed .geode files</h2>
+                    <p>Managed through the native helper.</p>
                   </div>
                   <button class="gmb-btn gmb-btn-ghost" type="button" data-action="refresh-mods">Refresh</button>
                 </div>
@@ -380,6 +399,10 @@
             return this.toggleMod(event.target.closest('[data-action="toggle-mod"]'));
           case 'remove-mod':
             return this.removeMod(event.target.closest('[data-action="remove-mod"]'));
+          case 'toggle-webmod':
+            return this.toggleWebMod(event.target.closest('[data-action="toggle-webmod"]'));
+          case 'remove-webmod':
+            return this.removeWebMod(event.target.closest('[data-action="remove-webmod"]'));
           case 'open-upload':
             return this.openUpload();
           case 'save-token':
@@ -430,6 +453,11 @@
       });
 
       this.elements.uploadForm.addEventListener('submit', (event) => this.submitUpload(event));
+
+      this.elements.webModsFile.addEventListener('change', () => {
+        this.installWebMods(this.elements.webModsFile.files);
+        this.elements.webModsFile.value = '';
+      });
 
       document.addEventListener('keydown', (event) => {
         if (event.key !== 'Escape' || this.elements.root.hidden) return;
@@ -938,7 +966,90 @@
       } catch {
         // The list below reports helper problems.
       }
-      await this.loadMyMods();
+      await Promise.all([this.loadWebMods(), this.loadMyMods()]);
+    }
+
+    async loadWebMods() {
+      this.elements.webModsStatus.innerHTML = '<span class="gmb-spinner"></span>';
+      try {
+        const mods = await webMods.list();
+        this.elements.webModsStatus.innerHTML = mods.length
+          ? ''
+          : `<div class="gmb-empty">
+              <span class="gmb-empty-diamond" aria-hidden="true"></span>
+              <p>No web mods yet. Add a .json or .css file, or try the example in the repo's webmods/ folder.</p>
+            </div>`;
+        this.elements.webModsList.innerHTML = mods.map((mod) => this.webModRowMarkup(mod)).join('');
+      } catch (error) {
+        this.elements.webModsStatus.innerHTML = `<div class="gmb-error"><p>${escapeHtml(error.message)}</p></div>`;
+      }
+    }
+
+    webModRowMarkup(mod) {
+      return `
+        <div class="gmb-mod-row">
+          <div class="gmb-mod-info">
+            <strong>${escapeHtml(mod.name)}</strong>
+            <span>v${escapeHtml(mod.version || '1.0.0')} by ${escapeHtml(mod.author || 'unknown')} · ${mod.enabled ? 'Enabled' : 'Disabled'}</span>
+          </div>
+          <button class="gmb-btn gmb-btn-ghost" type="button" data-action="toggle-webmod"
+            data-mod-id="${escapeHtml(mod.id)}" data-enable="${mod.enabled ? 'false' : 'true'}">
+            ${mod.enabled ? 'Disable' : 'Enable'}
+          </button>
+          <button class="gmb-btn gmb-btn-danger" type="button" data-action="remove-webmod" data-mod-id="${escapeHtml(mod.id)}">Remove</button>
+        </div>`;
+    }
+
+    async installWebMods(fileList) {
+      const files = [...(fileList ?? [])];
+      if (!files.length) return;
+      this.elements.webModsStatus.textContent = 'Installing…';
+      const installed = [];
+      const failed = [];
+      for (const file of files) {
+        try {
+          const text = await file.text();
+          const mod = file.name.toLowerCase().endsWith('.css')
+            ? { name: file.name.replace(/\.css$/i, ''), css: text, author: 'you' }
+            : JSON.parse(text);
+          const stored = await webMods.install(mod);
+          installed.push(stored.name);
+        } catch (error) {
+          failed.push(`${file.name} (${error.message})`);
+        }
+      }
+      const parts = [];
+      if (installed.length) parts.push(`installed ${installed.join(', ')}`);
+      if (failed.length) parts.push(`failed: ${failed.join('; ')}`);
+      this.elements.webModsStatus.textContent = `${parts.join(' · ')}. Reloading…`;
+      setTimeout(() => location.reload(), 1400);
+    }
+
+    async toggleWebMod(button) {
+      if (!button) return;
+      button.disabled = true;
+      try {
+        await webMods.toggle(button.dataset.modId, button.dataset.enable === 'true');
+        this.elements.webModsStatus.textContent = 'Reloading to apply…';
+        setTimeout(() => location.reload(), 800);
+      } catch (error) {
+        this.elements.webModsStatus.textContent = error.message;
+        button.disabled = false;
+      }
+    }
+
+    async removeWebMod(button) {
+      if (!button) return;
+      if (!confirm('Remove this web mod?')) return;
+      button.disabled = true;
+      try {
+        await webMods.remove(button.dataset.modId);
+        this.elements.webModsStatus.textContent = 'Reloading…';
+        setTimeout(() => location.reload(), 800);
+      } catch (error) {
+        this.elements.webModsStatus.textContent = error.message;
+        button.disabled = false;
+      }
     }
 
     async loadMyMods() {

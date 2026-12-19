@@ -948,6 +948,15 @@ input {
   font-size: 11.5px;
 }
 
+.gmb-add-webmod {
+  cursor: pointer;
+}
+
+.gmb-divider {
+  margin: 20px 0 16px;
+  border-top: 1px solid var(--gmb-line-soft);
+}
+
 .gmb-install-hint {
   margin: 8px 0 18px;
   color: var(--gmb-muted);

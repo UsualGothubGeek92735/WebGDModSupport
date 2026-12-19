@@ -29,6 +29,7 @@
         "content/native-client.js",
         "content/mod-menus-data.js",
         "content/levels-data.js",
+        "content/webmods.js",
         "content/browser-ui.js",
         "content/main.js"
       ],

@@ -60,6 +60,7 @@
     <script src="extension/content/native-client.js"></script>
     <script src="extension/content/mod-menus-data.js"></script>
     <script src="extension/content/levels-data.js"></script>
+    <script src="extension/content/webmods.js"></script>
     <script src="extension/content/browser-ui.js"></script>
     <script src="extension/content/main.js"></script>
 
@@ -82,6 +83,37 @@
           if (action) waitFor(`[data-action="${action}"]`, (button) => button.click());
           const mod = params.get('mod');
           if (mod) waitFor(`[data-mod-id="${mod}"], [data-community-id="${mod}"], [data-menu-id="${mod}"]`, (card) => card.click());
+        }
+
+        // ?webmod=1 applies a demo web mod and reports the result in the title,
+        // so headless runs can verify both injection and sanitizing.
+        if (params.has('webmod')) {
+          setTimeout(() => {
+            WebMods.apply({
+              id: 'preview-demo',
+              name: 'Preview demo',
+              css: '#webmod-demo { background-color: rgb(200, 30, 40); }',
+              html: [
+                {
+                  selector: 'body',
+                  position: 'beforeend',
+                  content:
+                    '<div id="webmod-demo"><script>window.__webmodPwned = true<\/script><img src="x" onerror="window.__webmodPwned = true"></div>',
+                },
+              ],
+            });
+            setTimeout(() => {
+              const element = document.getElementById('webmod-demo');
+              document.title = [
+                element ? 'injected' : 'missing',
+                element ? getComputedStyle(element).backgroundColor : '',
+                window.__webmodPwned ? 'PWNED' : 'safe',
+                document.querySelectorAll('#webmod-demo script, #webmod-demo [onerror]').length === 0
+                  ? 'sanitized'
+                  : 'unsanitized',
+              ].join('|');
+            }, 300);
+          }, 300);
         }
       }
     </script>

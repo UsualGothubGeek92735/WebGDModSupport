@@ -20,6 +20,9 @@
   const TOKEN_KEY = 'webgdmods.githubToken';
   const LOGIN_KEY = 'webgdmods.githubLogin';
   const MODS_DIR_KEY = 'webgdmods.gameModsDir';
+  const WEBMODS_KEY = 'webgdmods.webMods';
+  const MAX_WEBMOD_BYTES = 200 * 1024;
+  const MAX_WEBMODS = 50;
   const NATIVE_HOST = 'com.webgdmodsupport.helper';
   const MAX_UPLOAD_BYTES = 32 * 1024 * 1024;
   const PAGE_SIZE = 30;
@@ -333,6 +336,72 @@
     return { ok: true };
   }
 
+  // ---------- web mods ----------
+
+  const INJECTION_POSITIONS = ['beforeend', 'afterbegin', 'before', 'after'];
+
+  /** Validates and normalizes a user-supplied web mod before storing it. */
+  function normalizeWebMod(input) {
+    const mod = input ?? {};
+    const name = String(mod.name ?? '').trim().slice(0, 80);
+    if (!name) throw new Error('A web mod needs a name.');
+
+    const css = typeof mod.css === 'string' ? mod.css : '';
+    const html = (Array.isArray(mod.html) ? mod.html : [])
+      .filter((injection) => injection && typeof injection.selector === 'string' && typeof injection.content === 'string')
+      .slice(0, 20)
+      .map((injection) => ({
+        selector: injection.selector.slice(0, 200),
+        position: INJECTION_POSITIONS.includes(injection.position) ? injection.position : 'beforeend',
+        content: injection.content,
+      }));
+
+    if (!css.trim() && html.length === 0) {
+      throw new Error('A web mod needs CSS or at least one HTML injection.');
+    }
+    const htmlSize = html.reduce((total, injection) => total + injection.content.length, 0);
+    if (css.length > MAX_WEBMOD_BYTES || htmlSize > MAX_WEBMOD_BYTES) {
+      throw new Error(`The web mod is too large (max ${MAX_WEBMOD_BYTES / 1024} KB of CSS and HTML).`);
+    }
+
+    return {
+      id: String(mod.id ?? '').trim().replace(/[^a-zA-Z0-9._-]/g, '').slice(0, 80) || `webmod-${Date.now()}`,
+      name,
+      version: String(mod.version ?? '1.0.0').slice(0, 20),
+      author: String(mod.author ?? 'unknown').slice(0, 80),
+      description: String(mod.description ?? '').slice(0, 500),
+      css,
+      html,
+      enabled: mod.enabled !== false,
+      createdAt: mod.createdAt ?? new Date().toISOString(),
+    };
+  }
+
+  async function handleWebModsList() {
+    return { ok: true, mods: (await storageGet(WEBMODS_KEY)) ?? [] };
+  }
+
+  async function handleWebModsInstall({ mod } = {}) {
+    const normalized = normalizeWebMod(mod);
+    const mods = (await storageGet(WEBMODS_KEY)) ?? [];
+    const next = [normalized, ...mods.filter((candidate) => candidate.id !== normalized.id)].slice(0, MAX_WEBMODS);
+    await storageSet({ [WEBMODS_KEY]: next });
+    return { ok: true, mod: normalized };
+  }
+
+  async function handleWebModsToggle({ id, enabled } = {}) {
+    const mods = (await storageGet(WEBMODS_KEY)) ?? [];
+    const next = mods.map((mod) => (mod.id === id ? { ...mod, enabled: Boolean(enabled) } : mod));
+    await storageSet({ [WEBMODS_KEY]: next });
+    return { ok: true };
+  }
+
+  async function handleWebModsRemove({ id } = {}) {
+    const mods = (await storageGet(WEBMODS_KEY)) ?? [];
+    await storageSet({ [WEBMODS_KEY]: mods.filter((mod) => mod.id !== id) });
+    return { ok: true };
+  }
+
   async function handleMessage(message) {
     switch (message?.type) {
       case 'community:list':
@@ -359,6 +428,14 @@
         return handleModsDirGet();
       case 'settings:mods-dir:set':
         return handleModsDirSet(message.payload);
+      case 'webmods:list':
+        return handleWebModsList();
+      case 'webmods:install':
+        return handleWebModsInstall(message.payload);
+      case 'webmods:toggle':
+        return handleWebModsToggle(message.payload);
+      case 'webmods:remove':
+        return handleWebModsRemove(message.payload);
       default:
         return { ok: false, error: `Unknown message: ${message?.type}` };
     }

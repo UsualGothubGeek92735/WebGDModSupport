@@ -11,6 +11,7 @@
   function mount() {
     const browser = new globalThis.GeodeBrowserUI();
     browser.mount();
+    globalThis.WebMods?.applyAll();
 
     document.addEventListener('keydown', (event) => {
       if (event.altKey && !event.ctrlKey && !event.metaKey && event.key.toLowerCase() === 'g') {
