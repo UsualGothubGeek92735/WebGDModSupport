@@ -61,5 +61,28 @@
     <script src="extension/content/mod-menus-data.js"></script>
     <script src="extension/content/browser-ui.js"></script>
     <script src="extension/content/main.js"></script>
+
+    <script>
+      // Preview-only helper so headless screenshots can open a specific view:
+      //   preview.html?open=1&tab=community&mod=dankmeme.globed2
+      {
+        const params = new URLSearchParams(location.search);
+        if (params.has('open')) {
+          const waitFor = (selector, callback) => {
+            const host = document.getElementById('geode-mod-browser-host');
+            const found = host?.shadowRoot?.querySelector(selector);
+            if (found) return callback(found);
+            return setTimeout(() => waitFor(selector, callback), 100);
+          };
+          waitFor('.gmb-fab', (fab) => fab.click());
+          const tab = params.get('tab');
+          if (tab) waitFor(`[data-action="tab-${tab}"]`, (button) => button.click());
+          const action = params.get('action');
+          if (action) waitFor(`[data-action="${action}"]`, (button) => button.click());
+          const mod = params.get('mod');
+          if (mod) waitFor(`[data-mod-id="${mod}"], [data-community-id="${mod}"], [data-menu-id="${mod}"]`, (card) => card.click());
+        }
+      }
+    </script>
   </body>
 </html>

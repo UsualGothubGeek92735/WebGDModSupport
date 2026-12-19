@@ -20,10 +20,17 @@ Open the site, click the **Geode Mods** button (or press <kbd>Alt</kbd>+<kbd>G</
 
 Grab the latest zip from the [Releases](../../releases) page.
 
-**Chrome / Edge / Brave**
+### Supported browsers
+
+| Browser | Build |
+| --- | --- |
+| Chromium, Chrome, Edge, Brave, Opera, Vivaldi | `webgdmodsupport-v*-chrome.zip` (one MV3 build for all Chromium browsers) |
+| Firefox 121+ | `webgdmodsupport-v*-firefox.zip` |
+
+**Chromium-based browsers**
 
 1. Unzip `webgdmodsupport-v*-chrome.zip`
-2. Open `chrome://extensions` and enable **Developer mode**
+2. Open `chrome://extensions` (or `edge://extensions`, `brave://extensions`, …) and enable **Developer mode**
 3. Click **Load unpacked** and select the unzipped folder
 
 **Firefox**
@@ -32,6 +39,8 @@ Grab the latest zip from the [Releases](../../releases) page.
 2. Click **Load Temporary Add-on…** and pick `manifest.json` inside the unzipped `webgdmodsupport-v*-firefox.zip`
 
 Once installed, visit geometrydash.com and look for the **Geode Mods** button in the bottom-right corner.
+
+> **Chrome Web Store:** not published yet. Everything needed for the submission (listing copy, screenshots, promo tile, privacy policy, permission justifications, step-by-step) is ready in [`store/`](store/README.md) - publishing itself requires the owner's Google account and the US$5 developer registration.
 
 ## Uploading your own mods
 
