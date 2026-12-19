@@ -3,7 +3,7 @@
   "name": "Geode Mod Browser for geometrydash.com",
   "short_name": "Geode Mods",
   "description": "Browse, search and download Geode mods for Geometry Dash without leaving geometrydash.com.",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "icons": {
     "16": "icons/icon16.png",
     "32": "icons/icon32.png",
