@@ -14,6 +14,7 @@
 
   const api = globalThis.GeodeAPI;
   const github = globalThis.GitHubClient;
+  const native = globalThis.NativeClient;
   const menus = globalThis.ModMenus ?? [];
   const PAGE_SIZE = 24;
   const COMMUNITY_PAGE_SIZE = 30;
@@ -327,6 +328,8 @@
             return this.saveToken();
           case 'clear-token':
             return this.clearToken();
+          case 'install-native':
+            return this.installToGame(event.target.closest('[data-action="install-native"]'));
           default:
             break;
         }
@@ -628,6 +631,12 @@
                   <div class="gmb-platforms">${platforms}</div>
                 </div>
                 <a class="gmb-btn gmb-download" href="${escapeHtml(api.downloadUrl(mod, latest))}" target="_blank" rel="noopener noreferrer">↓ Download .geode</a>
+              </div>
+              <div class="gmb-native-row">
+                <button class="gmb-btn gmb-btn-ghost" type="button" data-action="install-native"
+                  data-file-name="${escapeHtml(mod.id)}-${escapeHtml(latest.version)}.geode"
+                  data-download-url="${escapeHtml(api.downloadUrl(mod, latest))}">⤓ Install to game</button>
+                <span class="gmb-native-status">Optional: needs the native helper installed.</span>
               </div>`
             : ''
         }
@@ -751,6 +760,12 @@
                   <p>${size ? `${size} · ` : ''}Hosted as a GitHub release asset</p>
                 </div>
                 <a class="gmb-btn gmb-download" href="${escapeHtml(mod.downloadUrl)}" target="_blank" rel="noopener noreferrer">↓ Download .geode</a>
+              </div>
+              <div class="gmb-native-row">
+                <button class="gmb-btn gmb-btn-ghost" type="button" data-action="install-native"
+                  data-file-name="${escapeHtml(mod.fileName || 'mod.geode')}"
+                  data-download-url="${escapeHtml(mod.downloadUrl)}">⤓ Install to game</button>
+                <span class="gmb-native-status">Optional: needs the native helper installed.</span>
               </div>`
             : ''
         }
@@ -826,6 +841,33 @@
     }
 
     // ---------- Uploading ----------
+
+    async installToGame(button) {
+      if (!button) return;
+      const status = button.parentElement.querySelector('.gmb-native-status');
+      const setStatus = (text, isError = false) => {
+        status.textContent = text;
+        status.classList.toggle('is-error', isError);
+      };
+
+      button.disabled = true;
+      setStatus('Installing…');
+      try {
+        const result = await native.installToGame({
+          fileName: button.dataset.fileName,
+          downloadUrl: button.dataset.downloadUrl,
+        });
+        setStatus(
+          result.opened
+            ? `Saved to ${result.path} and handed it to Geode.`
+            : `Saved to ${result.path} - open it to install.`,
+        );
+      } catch (error) {
+        setStatus(`${error.message} Use Download instead.`, true);
+      } finally {
+        button.disabled = false;
+      }
+    }
 
     async refreshTokenStatus() {
       try {

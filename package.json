@@ -8,7 +8,9 @@
     "icons": "node scripts/make-icons.mjs",
     "next-version": "node scripts/next-version.mjs",
     "package": "node scripts/package.mjs",
-    "test": "node scripts/test-background.mjs"
+    "build:native": "g++ -std=c++17 -O2 -Wall -Wextra native/geode-bridge.cpp -o dist/geode-bridge",
+    "test:native": "node scripts/test-native.mjs",
+    "test": "node scripts/test-background.mjs && node scripts/test-native.mjs"
   },
   "engines": {
     "node": ">=20"

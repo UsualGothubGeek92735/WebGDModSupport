@@ -36,7 +36,7 @@ jobs:
         run: node scripts/next-version.mjs
 
       - name: Run tests
-        run: node scripts/test-background.mjs
+        run: npm test
 
       - name: Commit version bump
         if: steps.version.outputs.changed == 'true'

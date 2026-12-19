@@ -1,0 +1,7 @@
+{
+  "name": "com.webgdmodsupport.helper",
+  "description": "WebGDModSupport native helper: saves .geode downloads and hands them to Geode",
+  "path": "/absolute/path/to/geode-bridge",
+  "type": "stdio",
+  "allowed_origins": ["chrome-extension://YOUR_EXTENSION_ID/"]
+}

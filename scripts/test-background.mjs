@@ -13,11 +13,30 @@ const OWNER_REPO = 'UsualGothubGeek92735/WebGDModSupport-Community';
 
 const storage = new Map();
 const messageListeners = [];
+const nativeCalls = [];
+let nativeMode = 'ok'; // 'ok' | 'missing'
 
 globalThis.chrome = {
   runtime: {
     lastError: undefined,
     onMessage: { addListener: (listener) => messageListeners.push(listener) },
+    sendNativeMessage(host, message, callback) {
+      nativeCalls.push({ host, message });
+      if (nativeMode === 'missing') {
+        globalThis.chrome.runtime.lastError = { message: 'Specified native messaging host not found.' };
+        callback(undefined);
+        globalThis.chrome.runtime.lastError = undefined;
+      } else {
+        callback({
+          ok: true,
+          helper: 'geode-bridge',
+          version: '1.0.0',
+          targetDir: '/tmp/WebGDMods',
+          path: '/tmp/WebGDMods/demo.geode',
+          opened: false,
+        });
+      }
+    },
   },
   storage: {
     local: {
@@ -78,12 +97,15 @@ globalThis.fetch = async (url, options = {}) => {
   if (target.endsWith('/releases/42') && method === 'DELETE') {
     return { ok: true, status: 204, json: async () => null };
   }
+  if (target === 'https://cdn.geode-sdk.org/mods/demo/demo.geode') {
+    return { ok: true, status: 200, arrayBuffer: async () => Uint8Array.from([1, 2, 3, 4]).buffer };
+  }
   throw new Error(`Unexpected fetch: ${method} ${target}`);
 };
 
 // ---------- load the background bridge ----------
 
-await import(pathToFileURL(path.join(ROOT, 'extension/background/github-bridge.js')));
+await import(pathToFileURL(path.join(ROOT, 'extension/background/bridge.js')));
 assert.equal(messageListeners.length, 1, 'background should register one message listener');
 
 function send(message) {
@@ -162,5 +184,34 @@ assert.equal(storage.has('webgdmods.githubToken'), false);
 // Unknown messages are rejected, not thrown.
 const unknown = await send({ type: 'nope' });
 assert.equal(unknown.ok, false);
+
+// The native helper reports its status when present.
+const nativeStatus = await send({ type: 'native:status' });
+assert.equal(nativeStatus.ok, true);
+assert.equal(nativeStatus.available, true);
+assert.equal(nativeStatus.targetDir, '/tmp/WebGDMods');
+
+// Installing fetches the .geode and hands it to the helper as base64.
+nativeCalls.length = 0;
+const installed = await send({
+  type: 'native:install',
+  payload: { fileName: 'demo.geode', downloadUrl: 'https://cdn.geode-sdk.org/mods/demo/demo.geode' },
+});
+assert.equal(installed.ok, true);
+assert.equal(installed.path, '/tmp/WebGDMods/demo.geode');
+const nativeCall = nativeCalls.find((call) => call.host === 'com.webgdmodsupport.helper');
+assert.ok(nativeCall, 'helper was called');
+assert.equal(nativeCall.message.command, 'install');
+assert.equal(nativeCall.message.fileName, 'demo.geode');
+assert.equal(nativeCall.message.data, Buffer.from([1, 2, 3, 4]).toString('base64'));
+
+// A missing helper degrades gracefully instead of throwing.
+nativeMode = 'missing';
+const missingHelper = await send({ type: 'native:install', payload: { fileName: 'x.geode', fileData: 'aGk=' } });
+assert.equal(missingHelper.ok, false);
+assert.match(missingHelper.error, /native messaging host/i);
+const unavailable = await send({ type: 'native:status' });
+assert.equal(unavailable.available, false);
+nativeMode = 'ok';
 
 console.log('background bridge: all tests passed');

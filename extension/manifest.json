@@ -11,10 +11,11 @@
     "128": "icons/icon128.png"
   },
   "permissions": [
-    "storage"
+    "storage",
+    "nativeMessaging"
   ],
   "background": {
-    "service_worker": "background/github-bridge.js"
+    "service_worker": "background/bridge.js"
   },
   "content_scripts": [
     {
@@ -25,6 +26,7 @@
       "js": [
         "content/geode-api.js",
         "content/github-client.js",
+        "content/native-client.js",
         "content/mod-menus-data.js",
         "content/browser-ui.js",
         "content/main.js"
@@ -34,6 +36,9 @@
   ],
   "host_permissions": [
     "https://api.geode-sdk.org/*",
+    "https://cdn.geode-sdk.org/*",
+    "https://github.com/*",
+    "https://objects.githubusercontent.com/*",
     "https://api.github.com/*",
     "https://uploads.github.com/*"
   ],

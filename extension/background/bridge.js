@@ -1,9 +1,13 @@
 /**
- * Background bridge for the Community Uploads tab.
+ * Background bridge.
  *
  * GitHub API calls happen here instead of in the content script so the
  * extension's host permissions apply, and the user's GitHub token lives in
  * extension storage instead of the page context.
+ *
+ * It also talks to the optional C++ native messaging helper
+ * (native/geode-bridge.cpp), which saves downloaded mods to disk and hands
+ * them to Geode through the OS file association.
  *
  * Every message resolves to { ok: true, ... } or { ok: false, error }.
  */
@@ -15,6 +19,7 @@
   const REPO = 'WebGDModSupport-Community';
   const TOKEN_KEY = 'webgdmods.githubToken';
   const LOGIN_KEY = 'webgdmods.githubLogin';
+  const NATIVE_HOST = 'com.webgdmodsupport.helper';
   const MAX_UPLOAD_BYTES = 32 * 1024 * 1024;
   const PAGE_SIZE = 30;
 
@@ -50,6 +55,45 @@
   const storageGet = (key) => storageCall('get', key).then((items) => items?.[key]);
   const storageSet = (values) => storageCall('set', values);
   const storageRemove = (keys) => storageCall('remove', keys);
+
+  // ---------- native messaging (optional C++ helper) ----------
+
+  function sendNative(message) {
+    return new Promise((resolve, reject) => {
+      let settled = false;
+      const done = (value) => {
+        if (settled) return;
+        settled = true;
+        resolve(value);
+      };
+      const fail = (error) => {
+        if (settled) return;
+        settled = true;
+        reject(error);
+      };
+      try {
+        const result = api.runtime.sendNativeMessage(NATIVE_HOST, message, (response) => {
+          const error = api.runtime.lastError;
+          if (error) fail(new Error(error.message));
+          else done(response);
+        });
+        // Firefox returns a promise instead of using the callback.
+        if (result && typeof result.then === 'function') result.then(done, fail);
+      } catch (error) {
+        fail(error);
+      }
+    });
+  }
+
+  function arrayBufferToBase64(buffer) {
+    const bytes = new Uint8Array(buffer);
+    let binary = '';
+    const chunk = 0x8000;
+    for (let i = 0; i < bytes.length; i += chunk) {
+      binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+    }
+    return btoa(binary);
+  }
 
   // ---------- GitHub API ----------
 
@@ -216,6 +260,39 @@
     return { ok: true };
   }
 
+  async function handleNativeStatus() {
+    try {
+      const response = await sendNative({ command: 'ping' });
+      if (!response?.ok) throw new Error(response?.error || 'The helper did not respond.');
+      return {
+        ok: true,
+        available: true,
+        helper: response.helper ?? 'geode-bridge',
+        version: response.version ?? '',
+        targetDir: response.targetDir ?? '',
+      };
+    } catch (error) {
+      return { ok: true, available: false, error: error.message };
+    }
+  }
+
+  async function handleNativeInstall({ fileName, downloadUrl, fileData } = {}) {
+    let data = fileData;
+    if (!data) {
+      if (!downloadUrl) throw new Error('No mod file to install.');
+      const response = await fetch(downloadUrl);
+      if (!response.ok) throw new Error(`Could not download the mod (HTTP ${response.status}).`);
+      data = arrayBufferToBase64(await response.arrayBuffer());
+    }
+    const result = await sendNative({
+      command: 'install',
+      fileName: fileName || 'mod.geode',
+      data,
+    });
+    if (!result?.ok) throw new Error(result?.error || 'The native helper could not install the mod.');
+    return { ok: true, path: result.path ?? '', opened: Boolean(result.opened) };
+  }
+
   async function handleMessage(message) {
     switch (message?.type) {
       case 'community:list':
@@ -228,6 +305,10 @@
         return handleTokenSet(message);
       case 'community:token:clear':
         return handleTokenClear();
+      case 'native:status':
+        return handleNativeStatus();
+      case 'native:install':
+        return handleNativeInstall(message.payload);
       default:
         return { ok: false, error: `Unknown message: ${message?.type}` };
     }

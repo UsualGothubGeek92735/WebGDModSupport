@@ -792,6 +792,29 @@ input {
   flex: none;
 }
 
+.gmb-native-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: -4px 0 14px;
+}
+
+.gmb-native-row .gmb-btn:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.gmb-native-status {
+  color: var(--gmb-muted);
+  font-size: 11.5px;
+  overflow-wrap: anywhere;
+}
+
+.gmb-native-status.is-error {
+  color: #f0a8c0;
+}
+
 .gmb-install-hint {
   margin: 8px 0 18px;
   color: var(--gmb-muted);

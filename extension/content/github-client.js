@@ -1,5 +1,5 @@
 /**
- * Content-script client for the background bridge (background/github-bridge.js).
+ * Content-script client for the background bridge (background/bridge.js).
  *
  * In the installed extension everything goes through runtime messaging. In the
  * preview harness there is no extension runtime, so public reads fall back to
@@ -11,7 +11,7 @@
   const runtime = globalThis.chrome?.runtime ?? globalThis.browser?.runtime;
   const canMessage = Boolean(runtime?.id && runtime?.sendMessage);
 
-  // Kept in sync with the constants in background/github-bridge.js.
+  // Kept in sync with the constants in background/bridge.js.
   const PREVIEW_OWNER = 'UsualGothubGeek92735';
   const PREVIEW_REPO = 'WebGDModSupport-Community';
   const META_PATTERN = /<!--\s*webgdmod:\s*(\{[\s\S]*?\})\s*-->/i;
