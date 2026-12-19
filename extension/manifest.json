@@ -10,6 +10,12 @@
     "48": "icons/icon48.png",
     "128": "icons/icon128.png"
   },
+  "permissions": [
+    "storage"
+  ],
+  "background": {
+    "service_worker": "background/github-bridge.js"
+  },
   "content_scripts": [
     {
       "matches": [
@@ -18,6 +24,7 @@
       ],
       "js": [
         "content/geode-api.js",
+        "content/github-client.js",
         "content/browser-ui.js",
         "content/main.js"
       ],
@@ -25,7 +32,9 @@
     }
   ],
   "host_permissions": [
-    "https://api.geode-sdk.org/*"
+    "https://api.geode-sdk.org/*",
+    "https://api.github.com/*",
+    "https://uploads.github.com/*"
   ],
   "web_accessible_resources": [
     {

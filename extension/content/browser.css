@@ -184,11 +184,44 @@ input {
 
 /* ---------- Search ---------- */
 
+/* ---------- Toolbar / tabs ---------- */
+
+.gmb-toolbar {
+  padding: 14px 22px 4px;
+}
+
+.gmb-tabs {
+  display: flex;
+  gap: 6px;
+  border-bottom: 1px solid var(--gmb-line-soft);
+}
+
+.gmb-tab {
+  padding: 8px 14px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--gmb-muted);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.gmb-tab:hover {
+  color: var(--gmb-text);
+}
+
+.gmb-tab.is-active {
+  color: var(--gmb-accent-2);
+  border-bottom-color: var(--gmb-accent);
+}
+
 .gmb-searchbar {
   display: flex;
   align-items: center;
   gap: 10px;
-  margin: 14px 22px 6px;
+  margin: 0 0 10px;
   padding: 0 14px;
   border: 1px solid var(--gmb-line);
   border-radius: 12px;
@@ -481,6 +514,180 @@ input {
   margin: 16px auto 4px;
 }
 
+/* ---------- Community uploads ---------- */
+
+.gmb-community-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin: 8px 0 14px;
+}
+
+.gmb-community-toolbar h2 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.gmb-community-toolbar p {
+  margin: 2px 0 0;
+  color: var(--gmb-muted);
+  font-size: 12px;
+}
+
+.gmb-page-title {
+  margin: 4px 0;
+  font-size: 22px;
+}
+
+.gmb-page-sub {
+  margin: 0 0 16px;
+  color: var(--gmb-muted);
+  font-size: 13px;
+}
+
+.gmb-page-sub code,
+.gmb-install-hint code {
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--gmb-panel-2);
+  color: var(--gmb-accent-2);
+}
+
+/* ---------- Upload form / token ---------- */
+
+.gmb-token-box {
+  max-width: 640px;
+  margin-bottom: 18px;
+  padding: 14px 16px;
+  border: 1px solid var(--gmb-line);
+  border-radius: 14px;
+  background: rgba(21, 11, 38, 0.6);
+}
+
+.gmb-token-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.gmb-token-head h3 {
+  margin: 0;
+  font-size: 14px;
+}
+
+.gmb-token-status {
+  color: var(--gmb-muted);
+  font-size: 12px;
+}
+
+.gmb-token-status strong {
+  color: var(--gmb-green);
+}
+
+.gmb-token-row {
+  display: flex;
+  gap: 8px;
+}
+
+.gmb-token-input {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--gmb-line);
+  border-radius: 10px;
+  outline: none;
+  background: rgba(13, 6, 24, 0.8);
+  color: var(--gmb-text);
+}
+
+.gmb-token-input:focus {
+  border-color: var(--gmb-accent);
+}
+
+.gmb-token-hint {
+  margin: 10px 0 0;
+  color: var(--gmb-muted);
+  font-size: 11.5px;
+}
+
+.gmb-token-hint a {
+  color: var(--gmb-accent-2);
+}
+
+.gmb-upload-form {
+  display: grid;
+  gap: 12px;
+  max-width: 640px;
+}
+
+.gmb-field {
+  display: grid;
+  gap: 6px;
+  color: #d9c9f5;
+  font-size: 12.5px;
+}
+
+.gmb-field > span {
+  font-weight: 700;
+}
+
+.gmb-field input,
+.gmb-field textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--gmb-line);
+  border-radius: 10px;
+  outline: none;
+  background: rgba(13, 6, 24, 0.8);
+  color: var(--gmb-text);
+  font: inherit;
+}
+
+.gmb-field input:focus,
+.gmb-field textarea:focus {
+  border-color: var(--gmb-accent);
+  box-shadow: 0 0 0 3px rgba(168, 85, 247, 0.15);
+}
+
+.gmb-field textarea {
+  resize: vertical;
+}
+
+.gmb-field input[type='file'] {
+  padding: 8px;
+  color: var(--gmb-muted);
+}
+
+.gmb-field-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.gmb-upload-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 4px;
+}
+
+.gmb-upload-status {
+  color: var(--gmb-muted);
+  font-size: 12px;
+}
+
+.gmb-upload-status a {
+  color: var(--gmb-accent-2);
+}
+
+.gmb-upload-submit:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
 /* ---------- Detail view ---------- */
 
 .gmb-back {
@@ -721,8 +928,21 @@ input {
     display: none;
   }
 
-  .gmb-searchbar {
-    margin: 12px 16px 4px;
+  .gmb-toolbar {
+    padding: 12px 16px 4px;
+  }
+
+  .gmb-community-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .gmb-field-row {
+    grid-template-columns: 1fr;
+  }
+
+  .gmb-token-row {
+    flex-wrap: wrap;
   }
 
   .gmb-body {

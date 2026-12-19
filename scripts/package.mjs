@@ -120,6 +120,8 @@ manifest.browser_specific_settings = {
     strict_min_version: '121.0',
   },
 };
+// Firefox MV3 has no service workers; the same bridge runs as an event page.
+manifest.background = { scripts: ['background/github-bridge.js'] };
 writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
 
 const firefoxZip = path.join(DIST_DIR, `webgdmodsupport-v${version}-firefox.zip`);

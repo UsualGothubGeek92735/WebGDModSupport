@@ -1,6 +1,11 @@
 /**
  * The Geode mod browser modal injected into geometrydash.com.
  *
+ * Three sources of mods:
+ *   - the official Geode index (all community-made mods, via geode-api.js)
+ *   - community uploads (GitHub releases, via github-client.js)
+ *   - your own uploads to the community repo (requires a saved GitHub token)
+ *
  * Renders everything inside a shadow root so the host page's styles never leak
  * in (or out). Exposed as globalThis.GeodeBrowserUI for main.js.
  */
@@ -8,7 +13,10 @@
   'use strict';
 
   const api = globalThis.GeodeAPI;
+  const github = globalThis.GitHubClient;
   const PAGE_SIZE = 24;
+  const COMMUNITY_PAGE_SIZE = 30;
+  const MAX_UPLOAD_BYTES = 32 * 1024 * 1024;
 
   const HTML_ESCAPES = {
     '&': '&amp;',
@@ -26,6 +34,19 @@
     const runtime = globalThis.chrome?.runtime ?? globalThis.browser?.runtime;
     if (runtime?.getURL) return runtime.getURL('content/browser.css');
     return 'extension/content/browser.css';
+  }
+
+  /** Read a File as base64 (without the data: URL prefix). */
+  function readFileAsBase64(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const result = String(reader.result ?? '');
+        resolve(result.slice(result.indexOf(',') + 1));
+      };
+      reader.onerror = () => reject(reader.error ?? new Error('Could not read the file.'));
+      reader.readAsDataURL(file);
+    });
   }
 
   /**
@@ -70,15 +91,30 @@
 
   class GeodeBrowser {
     constructor() {
+      // Index tab
       this.query = '';
       this.page = 1;
       this.mods = [];
       this.total = 0;
       this.loading = false;
       this.listSeq = 0;
+      this.listScrollTop = 0;
+
+      // Community tab
+      this.communityMods = [];
+      this.communityPage = 1;
+      this.communityHasMore = true;
+      this.communityLoading = false;
+      this.communitySeq = 0;
+      this.communityLoaded = false;
+      this.communityScrollTop = 0;
+
+      // Shared view state: 'index' | 'community' | 'detail' | 'upload'
+      this.view = 'index';
+      this.detailOrigin = 'index';
       this.detailSeq = 0;
-      this.view = 'list';
       this.activeMod = null;
+      this.tokenStatus = null;
       this.debounceTimer = null;
       this.elements = {};
     }
@@ -98,15 +134,29 @@
       this.elements = {
         fab: $('.gmb-fab'),
         root: $('.gmb-root'),
-        panel: $('.gmb-panel'),
+        body: $('.gmb-body'),
+        searchbar: $('.gmb-searchbar'),
         search: $('.gmb-search-input'),
         total: $('.gmb-total'),
-        grid: $('.gmb-grid'),
-        listStatus: $('.gmb-list-status'),
+        tabIndex: $('[data-action="tab-index"]'),
+        tabCommunity: $('[data-action="tab-community"]'),
+        indexView: $('.gmb-index-view'),
+        grid: $('.gmb-index-grid'),
+        listStatus: $('.gmb-index-status'),
         loadMore: $('.gmb-load-more'),
-        listView: $('.gmb-list-view'),
+        communityView: $('.gmb-community-view'),
+        communityGrid: $('.gmb-community-grid'),
+        communityStatus: $('.gmb-community-status'),
+        communityMore: $('.gmb-community-more'),
         detailView: $('.gmb-detail-view'),
-        body: $('.gmb-body'),
+        uploadView: $('.gmb-upload-view'),
+        tokenStatus: $('.gmb-token-status'),
+        tokenInput: $('.gmb-token-input'),
+        tokenSave: $('[data-action="save-token"]'),
+        tokenClear: $('[data-action="clear-token"]'),
+        uploadForm: $('.gmb-upload-form'),
+        uploadStatus: $('.gmb-upload-status'),
+        uploadSubmit: $('.gmb-upload-submit'),
       };
 
       this.bindEvents();
@@ -147,30 +197,86 @@
                 <span class="gmb-brand-diamond" aria-hidden="true"></span>
                 <div>
                   <h1>Geode Mods</h1>
-                  <p>Browse &amp; download mods for Geometry Dash</p>
+                  <p>Community-made mods for Geometry Dash</p>
                 </div>
               </div>
               <button class="gmb-close" type="button" data-action="close" aria-label="Close">×</button>
             </header>
-            <div class="gmb-searchbar">
-              <span class="gmb-search-icon" aria-hidden="true">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
-                  <circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path>
-                </svg>
-              </span>
-              <input class="gmb-search-input" type="search" placeholder="Search mods…" autocomplete="off" spellcheck="false">
-              <span class="gmb-total"></span>
+
+            <div class="gmb-toolbar">
+              <div class="gmb-searchbar">
+                <span class="gmb-search-icon" aria-hidden="true">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+                    <circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path>
+                  </svg>
+                </span>
+                <input class="gmb-search-input" type="search" placeholder="Search the Geode index…" autocomplete="off" spellcheck="false">
+                <span class="gmb-total"></span>
+              </div>
+              <div class="gmb-tabs" role="tablist" aria-label="Mod source">
+                <button class="gmb-tab is-active" type="button" role="tab" aria-selected="true" data-action="tab-index">Geode Index</button>
+                <button class="gmb-tab" type="button" role="tab" aria-selected="false" data-action="tab-community">Community Uploads</button>
+              </div>
             </div>
+
             <div class="gmb-body">
-              <div class="gmb-list-view">
-                <div class="gmb-grid"></div>
-                <div class="gmb-list-status"></div>
+              <div class="gmb-index-view">
+                <div class="gmb-grid gmb-index-grid"></div>
+                <div class="gmb-index-status gmb-list-status"></div>
                 <button class="gmb-load-more gmb-btn gmb-btn-ghost" type="button" hidden>Load more</button>
               </div>
+
+              <div class="gmb-community-view" hidden>
+                <div class="gmb-community-toolbar">
+                  <div>
+                    <h2>Community Uploads</h2>
+                    <p>Mods published by players through this extension.</p>
+                  </div>
+                  <button class="gmb-btn" type="button" data-action="open-upload">⬆ Upload a mod</button>
+                </div>
+                <div class="gmb-community-grid gmb-grid"></div>
+                <div class="gmb-community-status gmb-list-status"></div>
+                <button class="gmb-community-more gmb-btn gmb-btn-ghost gmb-load-more" type="button" hidden>Load more</button>
+              </div>
+
               <div class="gmb-detail-view" hidden></div>
+
+              <div class="gmb-upload-view" hidden>
+                <button class="gmb-back" type="button" data-action="back">← Back</button>
+                <h2 class="gmb-page-title">Upload a mod</h2>
+                <p class="gmb-page-sub">Publish a <code>.geode</code> file to the community repo. Anyone using the extension can then find and download it.</p>
+
+                <section class="gmb-token-box">
+                  <div class="gmb-token-head">
+                    <h3>GitHub token</h3>
+                    <span class="gmb-token-status">Checking…</span>
+                  </div>
+                  <div class="gmb-token-row">
+                    <input class="gmb-token-input" type="password" placeholder="github_pat_…" autocomplete="off">
+                    <button class="gmb-btn" type="button" data-action="save-token">Save token</button>
+                    <button class="gmb-btn gmb-btn-ghost" type="button" data-action="clear-token" hidden>Remove token</button>
+                  </div>
+                  <p class="gmb-token-hint">A fine-grained token with <strong>Contents: read and write</strong> access to the community repo is enough. <a href="https://github.com/settings/tokens" target="_blank" rel="noopener noreferrer">Create one on GitHub</a>.</p>
+                </section>
+
+                <form class="gmb-upload-form">
+                  <label class="gmb-field"><span>Mod name</span><input name="name" maxlength="80" required></label>
+                  <div class="gmb-field-row">
+                    <label class="gmb-field"><span>Author</span><input name="author" maxlength="80" placeholder="Defaults to your GitHub username"></label>
+                    <label class="gmb-field"><span>Version</span><input name="version" maxlength="20" placeholder="1.0.0"></label>
+                  </div>
+                  <label class="gmb-field"><span>Description</span><textarea name="description" rows="3" maxlength="1000" placeholder="What does your mod do?"></textarea></label>
+                  <label class="gmb-field"><span>.geode file</span><input name="file" type="file" accept=".geode" required></label>
+                  <div class="gmb-upload-actions">
+                    <button class="gmb-btn gmb-upload-submit" type="submit">⬆ Publish mod</button>
+                    <span class="gmb-upload-status"></span>
+                  </div>
+                </form>
+              </div>
             </div>
+
             <footer class="gmb-footer">
-              Unofficial mod browser · data from api.geode-sdk.org · made for geometrydash.com
+              Unofficial mod browser · index data from api.geode-sdk.org · community uploads via GitHub
             </footer>
           </section>
         </div>`;
@@ -181,11 +287,33 @@
 
       this.shadow.addEventListener('click', (event) => {
         const action = event.target.closest('[data-action]')?.dataset.action;
-        if (action === 'close') return this.close();
-        if (action === 'back') return this.showList();
-        if (action === 'retry') return this.loadMods({ reset: true });
-        const card = event.target.closest('[data-mod-id]');
-        if (card) this.openDetail(card.dataset.modId);
+        switch (action) {
+          case 'close':
+            return this.close();
+          case 'back':
+            return this.goBack();
+          case 'retry':
+            return this.loadMods({ reset: true });
+          case 'retry-community':
+            return this.loadCommunity({ reset: true });
+          case 'tab-index':
+            return this.showView('index');
+          case 'tab-community':
+            return this.showCommunity();
+          case 'open-upload':
+            return this.openUpload();
+          case 'save-token':
+            return this.saveToken();
+          case 'clear-token':
+            return this.clearToken();
+          default:
+            break;
+        }
+        const indexCard = event.target.closest('[data-mod-id]');
+        if (indexCard) return this.openDetail(indexCard.dataset.modId);
+        const communityCard = event.target.closest('[data-community-id]');
+        if (communityCard) return this.openCommunityDetail(communityCard.dataset.communityId);
+        return undefined;
       });
 
       this.elements.loadMore.addEventListener('click', () => {
@@ -193,31 +321,38 @@
         this.loadMods();
       });
 
+      this.elements.communityMore.addEventListener('click', () => {
+        this.communityPage += 1;
+        this.loadCommunity();
+      });
+
       this.shadow.addEventListener('keydown', (event) => {
         if (event.key !== 'Enter' && event.key !== ' ') return;
-        const card = event.target.closest('[data-mod-id]');
+        const card = event.target.closest('[data-mod-id], [data-community-id]');
         if (!card) return;
         event.preventDefault();
-        this.openDetail(card.dataset.modId);
+        if (card.dataset.modId) this.openDetail(card.dataset.modId);
+        else this.openCommunityDetail(card.dataset.communityId);
       });
 
       this.elements.search.addEventListener('input', () => {
         clearTimeout(this.debounceTimer);
         this.debounceTimer = setTimeout(() => {
           this.query = this.elements.search.value;
-          if (this.view === 'detail') this.showList();
+          if (this.view !== 'index') this.showView('index');
           this.loadMods({ reset: true });
         }, 300);
       });
 
+      this.elements.uploadForm.addEventListener('submit', (event) => this.submitUpload(event));
+
       document.addEventListener('keydown', (event) => {
-        if (event.key === 'Escape' && !this.elements.root.hidden) {
-          // Let the browser clear a non-empty search field first.
-          if (event.composedPath()[0] === this.elements.search && this.elements.search.value) return;
-          event.stopPropagation();
-          if (this.view === 'detail') this.showList();
-          else this.close();
-        }
+        if (event.key !== 'Escape' || this.elements.root.hidden) return;
+        // Let the browser clear a non-empty search field first.
+        if (event.composedPath()[0] === this.elements.search && this.elements.search.value) return;
+        event.stopPropagation();
+        if (this.view === 'detail' || this.view === 'upload') this.goBack();
+        else this.close();
       });
 
       // Images that fail to load fall back to the mod's initial letter.
@@ -230,6 +365,51 @@
       );
     }
 
+    // ---------- view switching ----------
+
+    showView(view) {
+      const previous = this.view;
+      if (previous === 'index' && view !== 'index') this.listScrollTop = this.elements.body.scrollTop;
+      if (previous === 'community' && view !== 'community') this.communityScrollTop = this.elements.body.scrollTop;
+      this.view = view;
+
+      const { elements } = this;
+      elements.indexView.hidden = view !== 'index';
+      elements.communityView.hidden = view !== 'community';
+      elements.detailView.hidden = view !== 'detail';
+      elements.uploadView.hidden = view !== 'upload';
+      elements.searchbar.hidden = view !== 'index';
+
+      const onIndex = view === 'index' || (view === 'detail' && this.detailOrigin === 'index');
+      const onCommunity =
+        view === 'community' || view === 'upload' || (view === 'detail' && this.detailOrigin === 'community');
+      elements.tabIndex.classList.toggle('is-active', onIndex);
+      elements.tabCommunity.classList.toggle('is-active', onCommunity);
+      elements.tabIndex.setAttribute('aria-selected', String(onIndex));
+      elements.tabCommunity.setAttribute('aria-selected', String(onCommunity));
+
+      elements.body.scrollTop =
+        view === 'index' ? this.listScrollTop : view === 'community' ? this.communityScrollTop : 0;
+    }
+
+    showCommunity() {
+      this.showView('community');
+      if (!this.communityLoaded && !this.communityLoading) this.loadCommunity({ reset: true });
+    }
+
+    async openUpload() {
+      this.showView('upload');
+      await this.refreshTokenStatus();
+    }
+
+    goBack() {
+      if (this.view === 'upload') return this.showCommunity();
+      if (this.view === 'detail') return this.showView(this.detailOrigin);
+      return this.close();
+    }
+
+    // ---------- open / close ----------
+
     toggle() {
       if (this.elements.root.hidden) this.open();
       else this.close();
@@ -241,7 +421,7 @@
       // Shadow-root CSS cannot reach the host document, so lock scroll inline.
       this.previousOverflow = document.documentElement.style.overflow;
       document.documentElement.style.overflow = 'hidden';
-      this.elements.search.focus();
+      if (this.view === 'index') this.elements.search.focus();
       if (!this.mods.length && !this.loading) this.loadMods({ reset: true });
     }
 
@@ -250,8 +430,11 @@
       this.elements.fab.setAttribute('aria-expanded', 'false');
       document.documentElement.style.overflow = this.previousOverflow ?? '';
       this.elements.fab.focus();
-      if (this.view === 'detail') this.showList();
+      if (this.view === 'detail') this.showView(this.detailOrigin);
+      else if (this.view === 'upload') this.showView('community');
     }
+
+    // ---------- Geode index tab ----------
 
     async loadMods({ reset = false } = {}) {
       // A reset (new search) always wins over an in-flight request; a plain
@@ -323,11 +506,8 @@
     }
 
     async openDetail(modId) {
-      if (this.view !== 'detail') this.listScrollTop = this.elements.body.scrollTop;
-      this.view = 'detail';
-      this.elements.listView.hidden = true;
-      this.elements.detailView.hidden = false;
-      this.elements.body.scrollTop = 0;
+      this.detailOrigin = 'index';
+      this.showView('detail');
       this.elements.detailView.innerHTML = '<div class="gmb-detail-loading"><span class="gmb-spinner"></span></div>';
 
       const seq = ++this.detailSeq;
@@ -345,14 +525,6 @@
             <button class="gmb-btn gmb-btn-ghost" type="button" data-action="back">Back</button>
           </div>`;
       }
-    }
-
-    showList() {
-      this.view = 'list';
-      this.activeMod = null;
-      this.elements.detailView.hidden = true;
-      this.elements.listView.hidden = false;
-      this.elements.body.scrollTop = this.listScrollTop ?? 0;
     }
 
     detailMarkup(mod) {
@@ -444,6 +616,209 @@
               </section>`
             : ''
         }`;
+    }
+
+    // ---------- Community uploads tab ----------
+
+    async loadCommunity({ reset = false } = {}) {
+      if (reset) {
+        this.communityPage = 1;
+        this.communityMods = [];
+        this.communityHasMore = true;
+        this.elements.communityGrid.innerHTML = '';
+      } else if (this.communityLoading || !this.communityHasMore) {
+        return;
+      }
+
+      this.communityLoading = true;
+      const seq = ++this.communitySeq;
+      this.elements.communityMore.hidden = true;
+      this.elements.communityStatus.innerHTML = '<span class="gmb-spinner"></span>';
+
+      try {
+        const mods = await github.listCommunityMods(this.communityPage);
+        if (seq !== this.communitySeq) return;
+
+        this.communityMods.push(...mods);
+        this.communityHasMore = mods.length >= COMMUNITY_PAGE_SIZE;
+        this.elements.communityGrid.insertAdjacentHTML(
+          'beforeend',
+          mods.map((mod) => this.communityCardMarkup(mod)).join(''),
+        );
+        this.elements.communityStatus.innerHTML = this.communityMods.length
+          ? ''
+          : `<div class="gmb-empty">
+              <span class="gmb-empty-diamond" aria-hidden="true"></span>
+              <p>No community uploads yet. Be the first!</p>
+              <button class="gmb-btn" type="button" data-action="open-upload">Upload a mod</button>
+            </div>`;
+        this.elements.communityMore.hidden = !this.communityHasMore;
+        this.communityLoaded = true;
+      } catch (error) {
+        if (seq !== this.communitySeq) return;
+        this.elements.communityStatus.innerHTML = `
+          <div class="gmb-error">
+            <p>Could not load community uploads: ${escapeHtml(error.message)}</p>
+            <button class="gmb-btn gmb-btn-ghost" type="button" data-action="retry-community">Try again</button>
+          </div>`;
+      } finally {
+        if (seq === this.communitySeq) this.communityLoading = false;
+      }
+    }
+
+    communityCardMarkup(mod) {
+      const initial = escapeHtml((mod.name || '?')[0].toUpperCase());
+      return `
+        <article class="gmb-card" data-community-id="${escapeHtml(String(mod.id))}" tabindex="0" role="button">
+          <div class="gmb-logo gmb-logo-sm is-fallback"><span class="gmb-logo-fallback" aria-hidden="true">${initial}</span></div>
+          <div class="gmb-card-main">
+            <h3>${escapeHtml(mod.name)}</h3>
+            <p class="gmb-card-dev">by ${escapeHtml(mod.author)}${mod.version ? ` · v${escapeHtml(mod.version)}` : ''}</p>
+            <p class="gmb-card-desc">${escapeHtml(mod.description || 'No description provided.')}</p>
+            <div class="gmb-card-meta">
+              <span>↓ ${api.formatCount(mod.downloads)}</span>
+              <span>${api.formatDate(mod.publishedAt)}</span>
+              ${mod.fileName ? `<span>${escapeHtml(mod.fileName)}</span>` : ''}
+            </div>
+          </div>
+        </article>`;
+    }
+
+    openCommunityDetail(id) {
+      const mod = this.communityMods.find((candidate) => String(candidate.id) === String(id));
+      if (!mod) return;
+      this.detailOrigin = 'community';
+      this.showView('detail');
+      this.elements.detailView.innerHTML = this.communityDetailMarkup(mod);
+      this.elements.detailView.querySelector('.gmb-back')?.focus();
+    }
+
+    communityDetailMarkup(mod) {
+      const initial = escapeHtml((mod.name || '?')[0].toUpperCase());
+      const size = mod.size ? `${(mod.size / 1024 / 1024).toFixed(2)} MB` : '';
+      return `
+        <button class="gmb-back" type="button" data-action="back">← Back to community uploads</button>
+        <div class="gmb-detail-head">
+          <div class="gmb-logo gmb-logo-lg is-fallback"><span class="gmb-logo-fallback" aria-hidden="true">${initial}</span></div>
+          <div class="gmb-detail-title">
+            <h2>${escapeHtml(mod.name)}</h2>
+            <p class="gmb-detail-id">by ${escapeHtml(mod.author)}${mod.version ? ` · v${escapeHtml(mod.version)}` : ''}</p>
+            <p class="gmb-detail-stats">↓ ${api.formatCount(mod.downloads)} downloads · Uploaded ${api.formatDate(mod.publishedAt)}</p>
+            <div class="gmb-tags"><span class="gmb-tag">community upload</span></div>
+          </div>
+        </div>
+
+        ${
+          mod.downloadUrl
+            ? `<div class="gmb-download-box">
+                <div>
+                  <h3>${escapeHtml(mod.fileName || 'Mod file')}</h3>
+                  <p>${size ? `${size} · ` : ''}Hosted as a GitHub release asset</p>
+                </div>
+                <a class="gmb-btn gmb-download" href="${escapeHtml(mod.downloadUrl)}" target="_blank" rel="noopener noreferrer">↓ Download .geode</a>
+              </div>`
+            : ''
+        }
+
+        <p class="gmb-install-hint">Install: open the downloaded <code>.geode</code> file with Geode, or use “Install from file” in the in-game Geode menu.</p>
+
+        <section class="gmb-section">
+          <h3>About</h3>
+          <div class="gmb-about">${renderAbout(mod.description || 'No description provided.')}</div>
+        </section>
+
+        ${
+          mod.htmlUrl
+            ? `<section class="gmb-section"><h3>Links</h3><div class="gmb-links">
+                <a class="gmb-btn gmb-btn-ghost" href="${escapeHtml(mod.htmlUrl)}" target="_blank" rel="noopener noreferrer">View on GitHub</a>
+              </div></section>`
+            : ''
+        }`;
+    }
+
+    // ---------- Uploading ----------
+
+    async refreshTokenStatus() {
+      try {
+        this.tokenStatus = await github.getTokenStatus();
+      } catch (error) {
+        this.tokenStatus = { hasToken: false, login: null };
+        this.elements.tokenStatus.textContent = error.message;
+        return;
+      }
+      const status = this.tokenStatus;
+      this.elements.tokenStatus.innerHTML = status.hasToken
+        ? `Connected as <strong>@${escapeHtml(status.login || 'unknown')}</strong>`
+        : 'No token saved yet.';
+      this.elements.tokenInput.hidden = Boolean(status.hasToken);
+      this.elements.tokenSave.hidden = Boolean(status.hasToken);
+      this.elements.tokenClear.hidden = !status.hasToken;
+    }
+
+    async saveToken() {
+      const token = this.elements.tokenInput.value.trim();
+      if (!token) return;
+      this.elements.tokenStatus.textContent = 'Checking token…';
+      try {
+        await github.saveToken(token);
+        this.elements.tokenInput.value = '';
+        await this.refreshTokenStatus();
+      } catch (error) {
+        this.elements.tokenStatus.textContent = `Could not save token: ${error.message}`;
+      }
+    }
+
+    async clearToken() {
+      try {
+        await github.clearToken();
+        await this.refreshTokenStatus();
+      } catch (error) {
+        this.elements.tokenStatus.textContent = error.message;
+      }
+    }
+
+    async submitUpload(event) {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const data = new FormData(form);
+      const file = data.get('file');
+      const name = String(data.get('name') ?? '').trim();
+      const setStatus = (html) => {
+        this.elements.uploadStatus.innerHTML = html;
+      };
+
+      if (!this.tokenStatus?.hasToken) return setStatus('Save a GitHub token first.');
+      if (!name) return setStatus('Give your mod a name.');
+      if (!file || !file.size) return setStatus('Choose a .geode file.');
+      if (!file.name.toLowerCase().endsWith('.geode')) return setStatus('Only .geode files can be uploaded.');
+      if (file.size > MAX_UPLOAD_BYTES) {
+        return setStatus(`File is too large (max ${MAX_UPLOAD_BYTES / 1024 / 1024} MB).`);
+      }
+
+      this.elements.uploadSubmit.disabled = true;
+      setStatus('Reading file…');
+      try {
+        const fileData = await readFileAsBase64(file);
+        setStatus('Uploading… this can take a minute.');
+        const result = await github.uploadMod({
+          name,
+          author: String(data.get('author') ?? ''),
+          version: String(data.get('version') ?? ''),
+          description: String(data.get('description') ?? ''),
+          fileName: file.name,
+          fileData,
+        });
+        form.reset();
+        setStatus(
+          `Published! <a href="${escapeHtml(result.releaseUrl)}" target="_blank" rel="noopener noreferrer">View the release</a>.`,
+        );
+        await this.loadCommunity({ reset: true });
+      } catch (error) {
+        setStatus(`Upload failed: ${escapeHtml(error.message)}`);
+      } finally {
+        this.elements.uploadSubmit.disabled = false;
+      }
+      return undefined;
     }
   }
 
