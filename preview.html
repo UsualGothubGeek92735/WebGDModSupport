@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Geode Mod Browser – local preview</title>
+    <style>
+      /* A stand-in for geometrydash.com so the extension UI can be tested
+         without installing it. The extension itself renders in a shadow root
+         and does not depend on any of this. */
+      :root { color-scheme: dark; }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background: radial-gradient(900px 500px at 50% -10%, #1b2a4a, #0b0f1a 70%);
+        color: #e8eefc;
+        font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      }
+      header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 18px 28px;
+        border-bottom: 1px solid #22304d;
+        background: rgba(9, 13, 24, 0.7);
+      }
+      header strong { font-size: 15px; letter-spacing: 0.4px; }
+      header nav { display: flex; gap: 18px; color: #93a4c4; font-size: 13px; }
+      main { max-width: 820px; margin: 0 auto; padding: 70px 24px; text-align: center; }
+      .cube {
+        width: 84px; height: 84px; margin: 0 auto 28px;
+        background: linear-gradient(135deg, #3ddc84, #0a84ff);
+        border: 4px solid #e8eefc; border-radius: 14px;
+        transform: rotate(8deg);
+        box-shadow: 0 0 60px rgba(10, 132, 255, 0.35);
+      }
+      h1 { margin: 0 0 12px; font-size: 34px; }
+      p { color: #93a4c4; line-height: 1.6; }
+      code { padding: 2px 6px; border-radius: 6px; background: #131a2a; color: #7fb4ff; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <strong>GEOMETRY DASH (mock page)</strong>
+      <nav><span>Game</span><span>Levels</span><span>Community</span></nav>
+    </header>
+    <main>
+      <div class="cube"></div>
+      <h1>geometrydash.com preview harness</h1>
+      <p>
+        This page stands in for the real site so you can test the extension UI.
+        Click the <strong>Geode Mods</strong> button in the bottom-right corner,
+        or press <code>Alt + G</code>.
+      </p>
+    </main>
+
+    <script src="extension/content/geode-api.js"></script>
+    <script src="extension/content/browser-ui.js"></script>
+    <script src="extension/content/main.js"></script>
+  </body>
+</html>

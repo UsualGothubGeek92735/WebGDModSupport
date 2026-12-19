@@ -1,0 +1,15 @@
+{
+  "name": "webgdmodsupport",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Geode mod browser extension for geometrydash.com",
+  "scripts": {
+    "icons": "node scripts/make-icons.mjs",
+    "next-version": "node scripts/next-version.mjs",
+    "package": "node scripts/package.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

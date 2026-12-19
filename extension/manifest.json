@@ -1,0 +1,42 @@
+{
+  "manifest_version": 3,
+  "name": "Geode Mod Browser for geometrydash.com",
+  "short_name": "Geode Mods",
+  "description": "Browse, search and download Geode mods for Geometry Dash without leaving geometrydash.com.",
+  "version": "0.1.0",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://geometrydash.com/*",
+        "https://www.geometrydash.com/*"
+      ],
+      "js": [
+        "content/geode-api.js",
+        "content/browser-ui.js",
+        "content/main.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "host_permissions": [
+    "https://api.geode-sdk.org/*"
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "content/browser.css",
+        "icons/*"
+      ],
+      "matches": [
+        "https://geometrydash.com/*",
+        "https://www.geometrydash.com/*"
+      ]
+    }
+  ]
+}
